@@ -1,0 +1,279 @@
+from __future__ import annotations
+
+import hmac
+import secrets
+import sqlite3
+import time
+import uuid
+from collections import defaultdict
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
+
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from ..config import Settings, load_settings
+from ..domain.challenge import Challenge
+from ..domain.questions import QuestionValidationError, load_questions
+from ..domain.scoring import validate_nickname
+from ..persistence.database import Database
+from ..persistence.repository import LeaderboardRepository
+from .models import (
+    AdminLoginRequest,
+    AdminStopRequest,
+    AnswerRequest,
+    ChallengeIdRequest,
+    ChallengeStartRequest,
+    NicknameRequest,
+)
+
+STRICT_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+MAX_BODY = 64 * 1024
+
+
+def utc_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def error_response(status: int, code: str, message: str) -> JSONResponse:
+    return JSONResponse(status_code=status, content={"accepted": False, "error": {"code": code, "message": message}})
+
+
+def public_question(question: dict, language: str) -> dict:
+    locale = question["translations"][language]
+    return {
+        "id": question["id"],
+        "position": question["position"],
+        "difficulty": question["difficulty"],
+        "media": question["media"],
+        "image": question["image"],
+        "prompt": locale["prompt"],
+        "answers": locale["answers"],
+    }
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or load_settings()
+    database = Database(settings.database_path)
+    repository = LeaderboardRepository(database, settings.birdquiz_csv_path)
+    questions = load_questions("data/challenge_questions.json")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        yield
+        database.close()
+
+    app = FastAPI(title="Bird Quiz Local API", lifespan=lifespan)
+    app.state.settings = settings
+    app.state.database = database
+    app.state.repository = repository
+    app.state.questions = questions
+    app.state.challenges = {} # dict[str, Challenge]
+    app.state.admin_sessions = {} # dict[str, float]
+    app.state.request_times = defaultdict(list) # dict[str, list[float]] 
+    app.state.login_failures = defaultdict(list) # dict[str, list[float]]
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://127.0.0.1"],
+        allow_methods=["GET", "POST"],
+        allow_headers=["content-type", "cookie"],
+        allow_credentials=True,
+    )
+
+    @app.middleware("http")
+    async def security_middleware(request: Request, call_next):
+        peer_host = request.client.host if request.client else ""
+        if peer_host not in {"127.0.0.1", "::1", "testclient", "localhost"}:
+            return error_response(403, "LOOPBACK_ONLY", "The local API is only available on loopback")
+        if request.method in {"POST", "PUT", "PATCH"}:
+            length = request.headers.get("content-length")
+            if length:
+                try:
+                    if int(length) > MAX_BODY:
+                        return error_response(413, "REQUEST_TOO_LARGE", "Request body exceeds 64 KiB")
+                except ValueError:
+                    return error_response(400, "INVALID_REQUEST", "Invalid Content-Length")
+            body = await request.body()
+            if len(body) > MAX_BODY:
+                return error_response(413, "REQUEST_TOO_LARGE", "Request body exceeds 64 KiB")
+        response = await call_next(request)
+        csp_mode = settings.csp_mode
+        if csp_mode == "strict":
+            response.headers["Content-Security-Policy"] = STRICT_CSP
+        elif csp_mode == "relaxed":
+            # Keep CSP on API responses, but skip docs/OpenAPI endpoints for Swagger UI compatibility.
+            if request.url.path not in {"/docs", "/openapi.json"}:
+                response.headers["Content-Security-Policy"] = STRICT_CSP
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
+    def require_admin(request: Request) -> None:
+        session = request.cookies.get("birdquiz_admin")
+        expires = app.state.admin_sessions.get(session or "")
+        if expires is None or expires <= time.monotonic():
+            app.state.admin_sessions.pop(session or "", None)
+            raise HTTPException(status_code=401, detail={"code": "ADMIN_SESSION_REQUIRED", "message": "Admin login required"})
+
+    def rate_limited(request: Request, key: str, limit: int = 30, window: int = 60) -> None:
+        now = time.monotonic()
+        bucket = app.state.request_times[f"{key}:{request.client.host if request.client else 'unknown'}"]
+        bucket[:] = [stamp for stamp in bucket if now - stamp < window]
+        if len(bucket) >= limit:
+            raise HTTPException(status_code=429, detail={"code": "RATE_LIMITED", "message": "Too many requests"})
+        bucket.append(now)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_handler(request: Request, exc: RequestValidationError):
+        return error_response(400, "INVALID_REQUEST", "Request validation failed")
+
+    @app.exception_handler(HTTPException)
+    async def http_handler(request: Request, exc: HTTPException):
+        detail = exc.detail if isinstance(exc.detail, dict) else {"code": "HTTP_ERROR", "message": str(exc.detail)}
+        return JSONResponse(status_code=exc.status_code, content={"accepted": False, "error": detail})
+
+    @app.get("/api/health")
+    async def health():
+        return {"status": "ok", "challenge_questions_loaded": len(questions), "database_ready": True}
+
+    @app.get("/api/config")
+    async def config():
+        return {
+            "default_language": "en",
+            "challenge_question_count": len(questions),
+            "challenge_max_score": len(questions) * 1000,
+            "image_limit_ms": 10000,
+            "audio_limit_ms": 12000,
+            "result_auto_return_ms": 10000,
+        }
+
+    @app.get("/api/questions/challenge")
+    async def challenge_questions(language: str = "en"):
+        if language not in {"en", "de"}:
+            return error_response(400, "INVALID_LANGUAGE", "Language must be en or de")
+        return {"language": language, "questions": [public_question(question, language) for question in questions]}
+
+    @app.post("/api/nicknames/validate")
+    async def validate_nickname_request(body: NicknameRequest, request: Request):
+        rate_limited(request, "nickname")
+        if not validate_nickname(body.nickname):
+            return error_response(400, "INVALID_NICKNAME_FORMAT", "Nickname must contain 3 to 6 lowercase letters")
+        if repository.nickname_used(body.nickname):
+            return error_response(409, "NICKNAME_ALREADY_USED", "Nickname is already used")
+        return {"accepted": True, "nickname": body.nickname}
+
+    @app.post("/api/challenges/start")
+    async def start_challenge(body: ChallengeStartRequest, request: Request):
+        rate_limited(request, "challenge-start")
+        if not validate_nickname(body.nickname):
+            return error_response(400, "INVALID_NICKNAME_FORMAT", "Nickname must contain 3 to 6 lowercase letters")
+        if repository.nickname_used(body.nickname):
+            return error_response(409, "NICKNAME_ALREADY_USED", "Nickname is already used")
+        challenge = Challenge(body.nickname, questions, body.language)
+        challenge.start_current_question()
+        app.state.challenges[challenge.challenge_id] = challenge
+        return {
+            "accepted": True,
+            "challenge_id": challenge.challenge_id,
+            "questions_total": len(questions),
+            "first_question": public_question(questions[0], body.language),
+        }
+
+    @app.post("/api/challenges/answer")
+    async def submit_answer(body: AnswerRequest, request: Request):
+        rate_limited(request, "challenge-answer")
+        challenge = app.state.challenges.get(body.challenge_id)
+        if challenge is None:
+            return error_response(404, "ACTIVE_CHALLENGE_NOT_FOUND", "Active challenge was not found")
+        if challenge.finished():
+            return error_response(409, "ANSWER_ALREADY_SUBMITTED", "Challenge is already finished")
+        try:
+            record = challenge.submit_answer(body.question_id, body.selected_index)
+        except (ValueError, RuntimeError) as exc:
+            code = "QUESTION_NOT_ACTIVE" if "question_id" in str(exc) else "ANSWER_OUT_OF_RANGE"
+            return error_response(400, code, str(exc))
+        next_question = None
+        if not challenge.finished():
+            challenge.start_current_question()
+            next_question = public_question(challenge.questions[challenge.current_index], challenge.language)
+        return {"accepted": True, "is_correct": record.is_correct, "awarded_score": record.awarded_score, "next_question": next_question}
+
+    @app.post("/api/challenges/finish")
+    async def finish_challenge(body: ChallengeIdRequest):
+        challenge = app.state.challenges.get(body.challenge_id)
+        if challenge is None:
+            return error_response(404, "ACTIVE_CHALLENGE_NOT_FOUND", "Active challenge was not found")
+        if not challenge.finished():
+            return error_response(409, "CHALLENGE_INCOMPLETE", "Challenge is incomplete")
+        run_id = str(uuid.uuid4())
+        payload = challenge.run_payload(run_id, settings.birdquiz_device_id)
+        try:
+            repository.save_run(payload)
+        except (sqlite3.IntegrityError, ValueError) as exc:
+            return error_response(409, "NICKNAME_ALREADY_USED", str(exc))
+        placement = repository.placement(run_id)
+        app.state.challenges.pop(body.challenge_id, None)
+        return {
+            "accepted": True,
+            "run_id": run_id,
+            "nickname": challenge.nickname,
+            "total_score": payload["total_score"],
+            "total_correct": payload["total_correct"],
+            "questions_total": payload["questions_total"],
+            "placement": placement,
+            "top_10": repository.top_10(),
+        }
+
+    @app.get("/api/leaderboard/local")
+    async def local_leaderboard():
+        return {"records": repository.top_10()}
+
+    @app.post("/api/admin/login")
+    async def admin_login(body: AdminLoginRequest, request: Request, response: Response):
+        host = request.client.host if request.client else "unknown"
+        now = time.monotonic()
+        failures = app.state.login_failures[host]
+        failures[:] = [stamp for stamp in failures if now - stamp < 300]
+        if len(failures) >= 5:
+            repository.log_admin("admin_login", False, "rate_limited")
+            return error_response(429, "ADMIN_LOGIN_RATE_LIMITED", "Too many failed login attempts")
+        if not hmac.compare_digest(body.pin, settings.birdquiz_admin_pin):
+            failures.append(now)
+            repository.log_admin("admin_login", False, None)
+            return error_response(401, "INVALID_ADMIN_PIN", "Invalid PIN")
+        session_id = secrets.token_urlsafe(32)
+        expires = time.monotonic() + 15 * 60
+        app.state.admin_sessions[session_id] = expires
+        app.state.login_failures.pop(host, None)
+        repository.log_admin("admin_login", True, None)
+        response.set_cookie("birdquiz_admin", session_id, httponly=True, samesite="strict", max_age=900)
+        return {"accepted": True, "session_expires_at_utc": datetime.now(timezone.utc).isoformat()}
+
+    @app.post("/api/admin/challenge/start")
+    async def admin_challenge_start(request: Request, _: None = Depends(require_admin)):
+        repository.log_admin("challenge_start", True, None)
+        return {"accepted": True, "status": "challenge_ready"}
+
+    @app.post("/api/admin/challenge/stop")
+    async def admin_challenge_stop(body: AdminStopRequest, request: Request, _: None = Depends(require_admin)):
+        if not body.confirm:
+            repository.log_admin("challenge_stop", False, "not_confirmed")
+            return error_response(400, "STOP_CONFIRMATION_REQUIRED", "Confirmation is required")
+        repository.log_admin("challenge_stop", True, None)
+        return {"accepted": True, "status": "challenge_stopped"}
+
+    @app.post("/api/admin/logout")
+    async def admin_logout(request: Request, response: Response, _: None = Depends(require_admin)):
+        session = request.cookies.get("birdquiz_admin")
+        app.state.admin_sessions.pop(session or "", None)
+        response.delete_cookie("birdquiz_admin")
+        repository.log_admin("admin_logout", True, None)
+        return {"accepted": True}
+
+    return app
+
+
+app = create_app()

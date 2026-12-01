@@ -1,0 +1,79 @@
+# Bird Quiz
+
+## Run
+
+```bash
+source .venv/bin/activate
+# Start FastAPI via Python module
+# Default mode is development
+PYTHONPATH=src python -m uvicorn birdquiz.api.app:app --host 127.0.0.1 --port 8000 --reload
+```
+
+Dev mode run:
+```bash
+APP_ENV=development PYTHONPATH=src python -m uvicorn birdquiz.api.app:app --host 127.0.0.1 --port 8000 --reload
+```
+
+Prod mode run:
+```bash
+APP_ENV=production PYTHONPATH=src python -m uvicorn birdquiz.api.app:app --host 127.0.0.1 --port 8000
+```
+
+CSP
+
+Set env value (optional):
+
+BIRDQUIZ_CSP_MODE=strict
+BIRDQUIZ_CSP_MODE=relaxed
+BIRDQUIZ_CSP_MODE=off
+
+If not set:
+
+APP_ENV=production -> strict
+APP_ENV=development -> relaxed
+
+Quick check after start:
+
+http://127.0.0.1:8000/api/health
+
+## Prerequisites
+
+### Raspberry Pi / Linux development host
+
+Python 3.14 and the native build toolchain are required before installing `evdev`.
+
+```sh
+sudo apt update
+sudo apt install build-essential python3.14-dev
+```
+
+Confirm that the compiler header exists in the Python 3.14 include directory:
+
+```sh
+python3.14 -c "import sysconfig; print(sysconfig.get_paths()['include'])"
+ls "$(python3.14 -c "import sysconfig; print(sysconfig.get_paths()['include'])")/Python.h"
+```
+
+The virtual environment must use Python 3.14:
+
+```sh
+/usr/bin/python3.14 -m venv .venv
+source .venv/bin/activate
+# python inside an activated venv always points to that venv interpreter.
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+Additional system packages may be required for the selected Pi LED and audio hardware adapters, and will be documented when those adapters are implemented.
+
+## pytest
+
+- `test_api.py`: Covers health/config, CSP, nickname validation, unknown fields, challenge lifecycle, and admin login/session/logout.
+- `test_domain.py`: Covers question loading, hidden characters, scoring boundaries, nicknames, streaks, timer conversion, and answer lifecycle.
+- `test_persistence.py`: Covers SQLite initialization, run/queue persistence, nickname uniqueness, leaderboard retrieval, and CSV creation.
+
+```bash
+PYTHONPATH=src .venv/bin/python -m compileall -q src tests && 
+PYTHONPATH=src .venv/bin/python -m pytest -q
+```
+

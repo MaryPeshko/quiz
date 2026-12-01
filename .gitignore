@@ -1,0 +1,28 @@
+# tmp files (agent ignores)
+plan_00.md
+
+# passwords, API keys
+.env
+etc/birdquiz/env
+
+# Node
+client/node_modules/
+client/dist/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv
+
+# OS/IDE
+.DS_Store
+.vscode/
+
+# secrets
+data/*.json
+assets/audio/**
+assets/challenge/**
+assets/animation/**
+
