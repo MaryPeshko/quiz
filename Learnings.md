@@ -115,7 +115,7 @@ I chose `evdev`. `evdev` is a Python wrapper around that same interface, so the 
 ----
 
 
-for `evdev` - prerequisits `build-essential` package.
+for `evdev` - prerequisites `build-essential` package.
 
 `evdev` includes a C extension.
 When pip can't find a prebuilt wheel, `pip` needs:
