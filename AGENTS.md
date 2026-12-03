@@ -9,6 +9,8 @@ Raspberry Pi local runtime:
 - SQLite (runs, queue, local leaderboard data)
 - Pytest
 - GPIO/LED layer via adapter pattern (real Pi adapter + simulator adapter)
+- Arcade input on the Pi uses a ZERO DELAY ENCODER USB controller presenting as a USB HID keyboard; read it with `evdev`
+- A keyboard simulator emits the same logical input events for laptop development
 
 Kiosk frontend:
 
@@ -28,7 +30,7 @@ WORKING METHOD
 2. Finalize contracts and boundaries. Freeze question schema, run payload schema, HMAC headers, retry queue format. Confirm trust boundary: scoring only in Pi backend.
 3. Build in this order
 - game logic and scoring. Pure Python domain modules first (timers, scoring, streak, challenge lifecycle).
-- simulator - Keyboard simulator adapter matching hardware events.
+- simulator - Keyboard simulator adapter matching the logical USB HID events.
 - UI - React kiosk flow for Free Play and Challenge.
 - LEDs - Add LED state machine/events to hardware abstraction and simulator feedback.
 - leaderboard - Persist challenge runs in SQLite, export/update CSV snapshot.

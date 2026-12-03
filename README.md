@@ -97,6 +97,19 @@ source .venv/bin/activate
 
 Additional system packages may be required for the selected Pi LED and audio hardware adapters, and will be documented when those adapters are implemented.
 
+### Arcade input
+
+The Raspberry Pi arcade controls use a ZERO DELAY ENCODER USB controller. It presents to Linux as a USB HID keyboard, not a GPIO input or direct joystick implementation. Configure the encoder to emit the logical key mapping below; each physical arcade control maps to exactly one key:
+
+- `M`: menu/admin entry
+- `1`: B1 / answer 1
+- `2`: B2 / answer 2
+- `3`: B3 / answer 3
+- `4`: B4 / answer 4
+- Arrow keys: nickname and PIN selection
+
+The exact physical encoder key-report mapping remains the encoder's configured mapping. The `evdev` adapter and laptop keyboard simulator emit the same logical input events. A keyboard or this HID keyboard report is sufficient; no joystick/gamepad API is required.
+
 ## pytest
 
 - `test_api.py`: Covers health/config, CSP, nickname validation, unknown fields, challenge lifecycle, and admin login/session/logout.

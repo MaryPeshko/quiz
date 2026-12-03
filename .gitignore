@@ -25,4 +25,5 @@ data/*.json
 assets/audio/**
 assets/challenge/**
 assets/animation/**
+data/leaderboard.csv
 

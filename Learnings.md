@@ -140,7 +140,7 @@ When pip can't find a prebuilt wheel, `pip` needs:
 - M
 - 1–4
 - Arrow keys
-6.Implement a Raspberry Pi USB-HID adapter for the ZERO DELAY ENCODER.
+6. Implement a Raspberry Pi USB-HID adapter for the ZERO DELAY ENCODER.
 7. Add SQLite repositories and tables for:
 - Challenge runs
 - Upload queue entries
@@ -164,7 +164,7 @@ Generated files summary:
 - `domain/challenge.py`: challenge lifecycle, timer, scoring, and run payload.
 - `hardware/ports.py`: input, LED, and audio protocols.
 - `hardware/simulator.py`: keyboard and simulated hardware adapters.
-- `hardware/evdev_adapter.py`: initial Pi USB HID adapter, with the key-code issue noted above.
+- `hardware/evdev_adapter.py`: initial Pi USB HID adapter.
 - `persistence/database.py`: SQLite schema.
 - `persistence/repository.py`: leaderboard, CSV, queue, nickname, and admin-log operations.
 - `config.py`: environment and database-path configuration.

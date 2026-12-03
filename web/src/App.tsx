@@ -1,35 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import { ASSETS } from './assets'
-
-type Language = 'en' | 'de'
-type Screen = 'start' | 'nickname' | 'challenge' | 'result' | 'leaderboard' | 'pin' | 'admin' | 'stop-confirm'
-
-type Question = {
-  id: string
-  position: number
-  difficulty: string
-  media: { type: string; format: string; src: string; replayable: boolean } | null
-  image: string | null
-  prompt: string
-  answers: string[]
-}
-
-type LeaderboardRecord = {
-  nickname: string
-  score: number
-  timestamp_utc: string
-}
-
-type Result = {
-  run_id: string
-  nickname: string
-  total_score: number
-  total_correct: number
-  questions_total: number
-  placement: number
-  top_10: LeaderboardRecord[]
-}
+import { useArcadeInput } from './hooks/useArcadeInput'
+import type { LogicalInput } from './input/keyboardAdapter'
+import { StartScreen } from './screens/StartScreen'
+import { NicknameScreen } from './screens/NicknameScreen'
+import { ChallengeScreen } from './screens/ChallengeScreen'
+import { PinScreen } from './screens/PinScreen'
+import { AdminScreen } from './screens/AdminScreen'
+import { LeaderboardScreen } from './screens/LeaderboardScreen'
+import { ResultScreen } from './screens/ResultScreen'
+import { StopConfirmScreen } from './screens/StopConfirmScreen'
+import type { Language, LeaderboardRecord, Question, Result, Screen } from './screens/types'
 
 const API = '/api'
 const LETTER_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']
@@ -71,8 +53,6 @@ function App() {
   const [answerLocked, setAnswerLocked] = useState(false)
   const correctStreak = useRef(0)
   const [pinReturnToStop, setPinReturnToStop] = useState(false)
-  const mHeldAt = useRef<number | null>(null)
-  const mTimer = useRef<number | null>(null)
 
   useEffect(() => {
     localStorage.setItem('birdquiz-language', language)
@@ -233,126 +213,95 @@ function App() {
     }
   }
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.repeat) return
-      const key = event.key.toLowerCase()
-
-      if (key === 'm' && screen === 'start') {
-        mHeldAt.current = Date.now()
-        mTimer.current = window.setTimeout(() => {
-          setScreen('pin')
-          setPin('')
-          setPinDigit(0)
-          setStatusMessage('')
-        }, 3000)
-        return
-      }
-
+  useArcadeInput(
+    (input: LogicalInput) => {
       if (screen === 'start') {
-        if (key === '1') return
-        if (key === '2') {
+        if (input === 'b1') return
+        if (input === 'b2') {
           setScreen('nickname')
           setNickname('')
           setNicknameError('')
           return
         }
-        if (key === '3') {
+        if (input === 'b3') {
           toggleLanguage()
           return
         }
-        if (key === '4') void openLeaderboard()
+        if (input === 'b4') void openLeaderboard()
         return
       }
 
       if (screen === 'nickname') {
-        if (key === 'arrowup') {
+        if (input === 'up') {
           setLetterRow((r) => {
             const nextRow = (r - 1 + LETTER_ROWS.length) % LETTER_ROWS.length
             setLetterColumn((c) => Math.min(c, LETTER_ROWS[nextRow].length - 1))
             return nextRow
           })
         }
-        if (key === 'arrowdown') {
+        if (input === 'down') {
           setLetterRow((r) => {
             const nextRow = (r + 1) % LETTER_ROWS.length
             setLetterColumn((c) => Math.min(c, LETTER_ROWS[nextRow].length - 1))
             return nextRow
           })
         }
-        if (key === 'arrowleft') setLetterColumn((c) => (c - 1 + LETTER_ROWS[letterRow].length) % LETTER_ROWS[letterRow].length)
-        if (key === 'arrowright') setLetterColumn((c) => (c + 1) % LETTER_ROWS[letterRow].length)
-        if (key === '1' && nickname.length < 6) {
+        if (input === 'left') setLetterColumn((c) => (c - 1 + LETTER_ROWS[letterRow].length) % LETTER_ROWS[letterRow].length)
+        if (input === 'right') setLetterColumn((c) => (c + 1) % LETTER_ROWS[letterRow].length)
+        if (input === 'b1' && nickname.length < 6) {
           setNickname((value) => value + LETTER_ROWS[letterRow][letterColumn])
           setNicknameError('')
         }
-        if (key === '2') void startChallenge()
-        if (key === '3') setNickname((value) => value.slice(0, -1))
-        if (key === '4') setNickname((value) => value.slice(0, -1))
+        if (input === 'b2') void startChallenge()
+        if (input === 'b3') setNickname((value) => value.slice(0, -1))
+        if (input === 'b4') setNickname((value) => value.slice(0, -1))
         return
       }
 
       if (screen === 'pin') {
-        if (key === 'arrowup') setPinDigit((d) => (d - 1 + 10) % 10)
-        if (key === 'arrowdown') setPinDigit((d) => (d + 1) % 10)
-        if (key === 'arrowleft') setPinDigit((d) => (d - 1 + 10) % 10)
-        if (key === 'arrowright') setPinDigit((d) => (d + 1) % 10)
-        if (key === '1') confirmPinDigit()
+        if (input === 'up') setPinDigit((d) => (d - 1 + 10) % 10)
+        if (input === 'down') setPinDigit((d) => (d + 1) % 10)
+        if (input === 'left') setPinDigit((d) => (d - 1 + 10) % 10)
+        if (input === 'right') setPinDigit((d) => (d + 1) % 10)
+        if (input === 'b1') confirmPinDigit()
         return
       }
 
       if (screen === 'stop-confirm') {
-        if (key === '1') setScreen(challengeId ? 'challenge' : 'admin')
-        if (key === '2') void stopChallenge()
+        if (input === 'b2') void stopChallenge()
         return
       }
 
       if (screen === 'challenge') {
-        if (key === 'm') {
-          setPinReturnToStop(true)
-          setPin('')
-          setPinDigit(0)
-          setStatusMessage('')
-          setScreen('pin')
-          return
-        }
-        if (key === '1') void submitAnswer(0)
-        if (key === '2') void submitAnswer(1)
-        if (key === '3') void submitAnswer(2)
-        if (key === '4') void submitAnswer(3)
-        if (key === 'arrowup') setAnswerIndex((i) => (i - 1 + 4) % 4)
-        if (key === 'arrowdown') setAnswerIndex((i) => (i + 1) % 4)
+        if (input === 'b1') void submitAnswer(0)
+        if (input === 'b2') void submitAnswer(1)
+        if (input === 'b3') void submitAnswer(2)
+        if (input === 'b4') void submitAnswer(3)
+        if (input === 'up') setAnswerIndex((i) => (i - 1 + 4) % 4)
+        if (input === 'down') setAnswerIndex((i) => (i + 1) % 4)
         return
       }
 
       if (screen === 'admin') {
-        if (key === 'arrowup') setAdminIndex((i) => (i - 1 + 3) % 3)
-        if (key === 'arrowdown') setAdminIndex((i) => (i + 1) % 3)
-        if (key === '1') void adminAction()
+        if (input === 'up') setAdminIndex((i) => (i - 1 + 3) % 3)
+        if (input === 'down') setAdminIndex((i) => (i + 1) % 3)
+        if (input === 'b1') void adminAction()
         return
       }
 
       if (screen === 'leaderboard' || screen === 'result') {
-        if (key === '2' || key === '4') setScreen('start')
+        if (input === 'b2' || input === 'b4') setScreen('start')
       }
-    }
-
-    const handleKeyUp = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() === 'm' && mTimer.current !== null) {
-        window.clearTimeout(mTimer.current)
-        mTimer.current = null
-      }
-      mHeldAt.current = null
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    window.addEventListener('keyup', handleKeyUp)
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-      window.removeEventListener('keyup', handleKeyUp)
-      if (mTimer.current !== null) window.clearTimeout(mTimer.current)
-    }
-  })
+    },
+    () => {
+      setPinReturnToStop(screen === 'challenge')
+      setPin('')
+      setPinDigit(0)
+      setStatusMessage('')
+      setScreen('pin')
+    },
+    screen === 'start' || screen === 'challenge',
+  )
 
   useEffect(() => {
     if (screen !== 'start') {
@@ -400,129 +349,106 @@ function App() {
   return (
     <main className={`kiosk led-${ledState}`}>
       {screen === 'start' && (
-        <section
-          className="start-screen screen"
-          style={{
-            backgroundImage:
-              `linear-gradient(rgba(8, 38, 54, 0.2), rgba(8, 38, 54, 0.45)), url('${ASSETS.startScreen.background}')`,
+        <StartScreen
+          language={language}
+          heronFrame={heronFrame}
+          statusMessage={statusMessage}
+          onFreePlay={() => undefined}
+          onChallenge={() => {
+            setScreen('nickname')
+            setNickname('')
+            setNicknameError('')
           }}
-        >
-          <h1>WHAT BIRD IS IT?</h1>
-          <img
-            className="heron"
-            src={ASSETS.animation.heronFrames[heronFrame]}
-            alt="Heron"
-          />
-          <div className="start-actions">
-            <button onClick={() => undefined}><span>B1</span>{language === 'de' ? 'Freies Spiel' : 'Free Play'}</button>
-            <button onClick={() => { setScreen('nickname'); setNickname(''); setNicknameError('') }}><span>B2</span>Challenge</button>
-            <button onClick={toggleLanguage}><span>B3</span>DE / ENG</button>
-            <button onClick={() => void openLeaderboard()}><span>B4</span>{language === 'de' ? 'Bestenliste' : 'Leaderboard'}</button>
-          </div>
-          {statusMessage && <p className="status">{statusMessage}</p>}
-        </section>
+          onToggleLanguage={toggleLanguage}
+          onOpenLeaderboard={() => void openLeaderboard()}
+        />
       )}
 
       {screen === 'nickname' && (
-        <section className="screen nickname-screen">
-          <h1>{language === 'de' ? 'Spitzname' : 'Nickname'}</h1>
-          <div className="nickname-value">{nickname || '___'}</div>
-          <div className="letter-grid">
-            {LETTER_ROWS.map((row, rowIndex) => (
-              <div className="letter-row" key={row}>
-                {[...row].map((letter, columnIndex) => (
-                  <button
-                    key={`${row}-${letter}`}
-                    className={letterRow === rowIndex && letterColumn === columnIndex ? 'selected' : ''}
-                    onClick={() => { setLetterRow(rowIndex); setLetterColumn(columnIndex) }}
-                  >{letter}</button>
-                ))}
-              </div>
-            ))}
-          </div>
-          <div className="nickname-actions">
-            <button onClick={() => { if (nickname.length < 6) setNickname((value) => value + LETTER_ROWS[letterRow][letterColumn]) }}>B1 {language === 'de' ? 'Buchstabe' : 'Add letter'}</button>
-            <button onClick={() => void startChallenge()}>B2 {language === 'de' ? 'Start' : 'Start'}</button>
-            <button onClick={() => setNickname((value) => value.slice(0, -1))}>B3 {language === 'de' ? 'Löschen' : 'Delete'}</button>
-          </div>
-          {nicknameError && <p className="error">{nicknameError}</p>}
-        </section>
+        <NicknameScreen
+          language={language}
+          nickname={nickname}
+          nicknameError={nicknameError}
+          letterRow={letterRow}
+          letterColumn={letterColumn}
+          letterRows={LETTER_ROWS}
+          onSelectLetter={(rowIndex, columnIndex) => {
+            setLetterRow(rowIndex)
+            setLetterColumn(columnIndex)
+          }}
+          onAddLetter={() => {
+            if (nickname.length < 6) {
+              setNickname((value) => value + LETTER_ROWS[letterRow][letterColumn])
+              setNicknameError('')
+            }
+          }}
+          onStartChallenge={() => void startChallenge()}
+          onDeleteLetter={() => setNickname((value) => value.slice(0, -1))}
+        />
       )}
 
       {screen === 'pin' && (
-        <section className="screen pin-screen">
-          <h1>{language === 'de' ? 'Admin-PIN' : 'Admin PIN'}</h1>
-          <div className="pin-value">{pin.padEnd(4, '_')}</div>
-          <div className="digit-grid">
-            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((digit) => (
-              <button key={digit} className={pinDigit === digit ? 'selected' : ''} onClick={() => setPinDigit(digit)}>{digit}</button>
-            ))}
-          </div>
-          <button className="confirm-button" onClick={confirmPinDigit}>B1 {language === 'de' ? 'Ziffer bestätigen' : 'Confirm digit'}</button>
-          {statusMessage && <p className="error">{statusMessage}</p>}
-        </section>
+        <PinScreen
+          language={language}
+          pin={pin}
+          pinDigit={pinDigit}
+          statusMessage={statusMessage}
+          onSelectDigit={setPinDigit}
+          onConfirmDigit={confirmPinDigit}
+        />
       )}
 
       {screen === 'admin' && (
-        <section className="screen admin-screen">
-          <h1>Admin</h1>
-          {['Start Challenge', 'Stop Challenge', 'Back'].map((label, index) => (
-            <button key={label} className={adminIndex === index ? 'selected admin-row' : 'admin-row'} onClick={() => { setAdminIndex(index); if (index === 0) { setScreen('nickname'); setNickname(''); } if (index === 2) void apiPost('/admin/logout', {}).then(() => setScreen('start')) }}>{label}</button>
-          ))}
-          <button className="confirm-button" onClick={() => void adminAction()}>B1 Confirm</button>
-          {statusMessage && <p className="status">{statusMessage}</p>}
-        </section>
+        <AdminScreen
+          adminIndex={adminIndex}
+          statusMessage={statusMessage}
+          onSelectAction={(index) => {
+            setAdminIndex(index)
+            if (index === 0) {
+              setScreen('nickname')
+              setNickname('')
+              setNicknameError('')
+            }
+            if (index === 2) {
+              void apiPost('/admin/logout', {}).then(() => setScreen('start'))
+            }
+          }}
+          onConfirm={() => void adminAction()}
+        />
       )}
 
       {screen === 'challenge' && question && (
-        <section className="screen challenge-screen">
-          <div className="question-progress">{questionIndex + 1} / {questionCount}</div>
-          <h1>{question.prompt}</h1>
-          {question.image && <img className="answer-image" src={`/${question.image}`} alt="Bird" />}
-          {question.media && <audio autoPlay controls src={question.media.src ? `/${question.media.src}` : ASSETS.audio.attract} />}
-          <div className="answer-grid">
-            {question.answers.map((answer, index) => (
-              <button key={answer} className={answerIndex === index ? 'selected' : ''} onClick={() => void submitAnswer(index)}><span>B{index + 1}</span>{answer}</button>
-            ))}
-          </div>
-          {statusMessage && <p className="status">{statusMessage}</p>}
-        </section>
+        <ChallengeScreen
+          question={question}
+          questionIndex={questionIndex}
+          questionCount={questionCount}
+          answerIndex={answerIndex}
+          statusMessage={statusMessage}
+          onSubmitAnswer={(selectedIndex) => void submitAnswer(selectedIndex)}
+        />
       )}
 
       {screen === 'leaderboard' && (
-        <section className="screen leaderboard-screen">
-          <h1>{language === 'de' ? 'Lokale Bestenliste' : 'Local Leaderboard'}</h1>
-          <ol className="leaderboard-list">
-            {leaderboard.map((record, index) => (
-              <li key={`${record.nickname}-${record.timestamp_utc}`}><span>{index + 1}</span><strong>{record.nickname}</strong><b>{record.score}</b></li>
-            ))}
-          </ol>
-          <button className="back-button" onClick={() => setScreen('start')}>B2 / B4 {language === 'de' ? 'Zum Start' : 'Back to start'}</button>
-        </section>
+        <LeaderboardScreen
+          language={language}
+          records={leaderboard}
+          onBackToStart={() => setScreen('start')}
+        />
       )}
 
       {screen === 'result' && result && (
-        <section className="screen result-screen">
-          <h1>{language === 'de' ? 'Ergebnis' : 'Result'}</h1>
-          <div className="final-score">{result.total_score}</div>
-          <p>{language === 'de' ? `Du bist auf Platz ${result.placement}` : `You're on ${result.placement} place`}</p>
-          <ol className="podium leaderboard-list">
-            {result.top_10.map((record, index) => (
-              <li key={`${record.nickname}-${record.timestamp_utc}`}><span>{index + 1}</span><strong>{record.nickname}</strong><b>{record.score}</b></li>
-            ))}
-          </ol>
-          <button className="back-button" onClick={() => setScreen('start')}>{language === 'de' ? 'Zum Start' : 'Back to start'}</button>
-        </section>
+        <ResultScreen
+          language={language}
+          result={result}
+          onBackToStart={() => setScreen('start')}
+        />
       )}
 
       {screen === 'stop-confirm' && (
-        <section className="screen stop-confirm-screen">
-          <h1>{language === 'de' ? 'Challenge stoppen?' : 'Stop challenge?'}</h1>
-          <div className="stop-confirm-actions">
-            <button onClick={() => { setScreen(challengeId ? 'challenge' : 'admin') }}><span>B1</span>{language === 'de' ? 'Nein' : 'No'}</button>
-            <button onClick={() => void stopChallenge()}><span>B2</span>{language === 'de' ? 'Ja, stoppen' : 'Yes, stop'}</button>
-          </div>
-        </section>
+        <StopConfirmScreen
+          language={language}
+          onConfirm={() => void stopChallenge()}
+        />
       )}
     </main>
   )
