@@ -32,3 +32,8 @@ class AdminLoginRequest(StrictModel):
 
 class AdminStopRequest(StrictModel):
     confirm: bool
+
+
+class AudioTimerStartRequest(StrictModel):
+    challenge_id: str
+    question_id: str

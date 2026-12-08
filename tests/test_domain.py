@@ -57,3 +57,17 @@ def test_challenge_timer_and_run_payload():
     assert record.is_correct
     assert record.elapsed_ms_monotonic == 2000
     assert challenge.streak == 1
+
+
+def test_audio_timer_starts_once():
+    audio_question = next(question for question in QUESTIONS if question["media"] and question["media"]["type"] == "audio")
+    challenge = Challenge("peter", [audio_question], "en")
+    clock = iter([1_000_000_000])
+
+    challenge.start_current_question(lambda: next(clock))
+    assert challenge.question_started_ns is None
+    assert challenge.start_audio_timer(audio_question["id"], lambda: next(clock)) is True
+    assert challenge.question_started_ns == 1_000_000_000
+
+    assert challenge.start_audio_timer(audio_question["id"], lambda: next(clock)) is False
+    assert challenge.question_started_ns == 1_000_000_000

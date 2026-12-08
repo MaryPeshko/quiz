@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse
 from ..config import Settings, load_settings
 from ..domain.challenge import Challenge
 from ..domain.questions import QuestionValidationError, load_questions
-from ..domain.scoring import validate_nickname
+from ..domain.scoring import AUDIO_LIMIT_MS, validate_nickname
 from ..persistence.database import Database
 from ..persistence.repository import LeaderboardRepository
 from .models import (
@@ -27,9 +27,22 @@ from .models import (
     ChallengeIdRequest,
     ChallengeStartRequest,
     NicknameRequest,
+    AudioTimerStartRequest,
 )
 
-STRICT_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+# configuring Content Security Policy (CSP), an HTTP security mechanism that helps 
+# protect the web application against attacks such as Cross-Site Scripting (XSS)
+STRICT_CSP = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self'; "
+    "img-src 'self' data:; "
+    "media-src 'self'; "
+    "connect-src 'self'; "
+    "object-src 'none'; "
+    "frame-ancestors 'none'; "
+    "base-uri 'none'"
+    )
 MAX_BODY = 64 * 1024
 
 
@@ -116,15 +129,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         expires = app.state.admin_sessions.get(session or "")
         if expires is None or expires <= time.monotonic():
             app.state.admin_sessions.pop(session or "", None)
-            raise HTTPException(status_code=401, detail={"code": "ADMIN_SESSION_REQUIRED", "message": "Admin login required"})
-
-    def rate_limited(request: Request, key: str, limit: int = 30, window: int = 60) -> None:
-        now = time.monotonic()
-        bucket = app.state.request_times[f"{key}:{request.client.host if request.client else 'unknown'}"]
-        bucket[:] = [stamp for stamp in bucket if now - stamp < window]
-        if len(bucket) >= limit:
-            raise HTTPException(status_code=429, detail={"code": "RATE_LIMITED", "message": "Too many requests"})
-        bucket.append(now)
+            raise HTTPException(
+                status_code=401, 
+                detail={"code": "ADMIN_SESSION_REQUIRED", "message": "Admin login required"}
+                )
 
     @app.exception_handler(RequestValidationError)
     async def validation_handler(request: Request, exc: RequestValidationError):
@@ -132,7 +140,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(HTTPException)
     async def http_handler(request: Request, exc: HTTPException):
-        detail = exc.detail if isinstance(exc.detail, dict) else {"code": "HTTP_ERROR", "message": str(exc.detail)}
+        # below is Python ternary operator
+        # value_if_true if condition else value_if_false
+        # if exc.detail is a dictionary then assign exc.detail to detail
+        detail = exc.detail if isinstance(exc.detail, dict) else {
+            "code": "HTTP_ERROR", "message": str(exc.detail)
+            }
         return JSONResponse(status_code=exc.status_code, content={"accepted": False, "error": detail})
 
     @app.get("/api/health")
@@ -154,22 +167,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def challenge_questions(language: str = "en"):
         if language not in {"en", "de"}:
             return error_response(400, "INVALID_LANGUAGE", "Language must be en or de")
-        return {"language": language, "questions": [public_question(question, language) for question in questions]}
+        return {
+            "language": language, 
+            "questions": [public_question(question, language) for question in questions]
+            }
 
     @app.post("/api/nicknames/validate")
     async def validate_nickname_request(body: NicknameRequest, request: Request):
-        rate_limited(request, "nickname")
         if not validate_nickname(body.nickname):
-            return error_response(400, "INVALID_NICKNAME_FORMAT", "Nickname must contain 3 to 6 lowercase letters")
+            return error_response(
+                400, "INVALID_NICKNAME_FORMAT", "Nickname must contain 3 to 6 lowercase letters"
+                )
         if repository.nickname_used(body.nickname):
             return error_response(409, "NICKNAME_ALREADY_USED", "Nickname is already used")
         return {"accepted": True, "nickname": body.nickname}
 
     @app.post("/api/challenges/start")
     async def start_challenge(body: ChallengeStartRequest, request: Request):
-        rate_limited(request, "challenge-start")
         if not validate_nickname(body.nickname):
-            return error_response(400, "INVALID_NICKNAME_FORMAT", "Nickname must contain 3 to 6 lowercase letters")
+            return error_response(
+                400, "INVALID_NICKNAME_FORMAT", "Nickname must contain 3 to 6 lowercase letters"
+                )
         if repository.nickname_used(body.nickname):
             return error_response(409, "NICKNAME_ALREADY_USED", "Nickname is already used")
         challenge = Challenge(body.nickname, questions, body.language)
@@ -184,7 +202,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/challenges/answer")
     async def submit_answer(body: AnswerRequest, request: Request):
-        rate_limited(request, "challenge-answer")
         challenge = app.state.challenges.get(body.challenge_id)
         if challenge is None:
             return error_response(404, "ACTIVE_CHALLENGE_NOT_FOUND", "Active challenge was not found")
@@ -199,7 +216,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not challenge.finished():
             challenge.start_current_question()
             next_question = public_question(challenge.questions[challenge.current_index], challenge.language)
-        return {"accepted": True, "is_correct": record.is_correct, "awarded_score": record.awarded_score, "next_question": next_question}
+        return {
+            "accepted": True, 
+            "is_correct": record.is_correct, 
+            "awarded_score": record.awarded_score, 
+            "next_question": next_question
+            }
 
     @app.post("/api/challenges/finish")
     async def finish_challenge(body: ChallengeIdRequest):
@@ -258,7 +280,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"accepted": True, "status": "challenge_ready"}
 
     @app.post("/api/admin/challenge/stop")
-    async def admin_challenge_stop(body: AdminStopRequest, request: Request, _: None = Depends(require_admin)):
+    async def admin_challenge_stop(
+        body: AdminStopRequest, 
+        request: Request, _: None = Depends(require_admin)
+        ):
         if not body.confirm:
             repository.log_admin("challenge_stop", False, "not_confirmed")
             return error_response(400, "STOP_CONFIRMATION_REQUIRED", "Confirmation is required")
@@ -266,12 +291,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"accepted": True, "status": "challenge_stopped"}
 
     @app.post("/api/admin/logout")
-    async def admin_logout(request: Request, response: Response, _: None = Depends(require_admin)):
+    async def admin_logout(
+        request: Request, 
+        response: Response, _: None = Depends(require_admin)
+        ):
         session = request.cookies.get("birdquiz_admin")
         app.state.admin_sessions.pop(session or "", None)
         response.delete_cookie("birdquiz_admin")
         repository.log_admin("admin_logout", True, None)
         return {"accepted": True}
+
+    @app.post("/api/challenges/timer/start")
+    async def start_audio_timer(body: AudioTimerStartRequest, request: Request):
+        challenge = app.state.challenges.get(body.challenge_id)
+        if challenge is None:
+            return error_response(404, "ACTIVE_CHALLENGE_NOT_FOUND", "Active challenge was not found")
+        if challenge.finished():
+            return error_response(409, "ANSWER_ALREADY_SUBMITTED", "Challenge is already finished")
+        try:
+            started = challenge.start_audio_timer(body.question_id)
+        except ValueError as exc:
+            code = "QUESTION_NOT_ACTIVE" if "question_id" in str(exc) else "INVALID_AUDIO_QUESTION"
+            return error_response(400, code, str(exc))
+        return {
+            "accepted": True,
+            "timer_started": started,
+            "limit_ms": AUDIO_LIMIT_MS,
+        }
 
     return app
 

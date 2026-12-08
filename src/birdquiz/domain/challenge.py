@@ -31,9 +31,41 @@ class Challenge:
     streak: int = 0
     question_started_ns: int | None = None
 
-    def start_current_question(self, monotonic_ns: Callable[[], int] | None = None) -> None:
+    # the purpose: to distinguish image and audio question timing.
+    # For an audio question, it does not start the timer.
+    # it relies on start_audio_timer() to start the timer after React confirms successful playback.
+    def start_current_question(
+            self, monotonic_ns: Callable[[], int] | None = None
+            ) -> None:
+        if self.finished():
+            self.question_started_ns = None
+            return
+
+        question = self.questions[self.current_index]
+        media = question["media"]
+        if media and media["type"] == "audio":
+            self.question_started_ns = None
+            return
+
         monotonic_ns = monotonic_ns or time.monotonic_ns
         self.question_started_ns = monotonic_ns()
+
+    def start_audio_timer(
+            self, question_id: str, monotonic_ns: Callable[[], int] | None = None
+            ) -> bool:
+        if question_id != self.questions[self.current_index]["id"]:
+            raise ValueError("question_id does not match active question")
+
+        question = self.questions[self.current_index]
+        media = question["media"]
+        if not media or media["type"] != "audio":
+            raise ValueError("Question is not an audio question")
+        if self.question_started_ns is not None:
+            return False
+
+        monotonic_ns = monotonic_ns or time.monotonic_ns
+        self.question_started_ns = monotonic_ns()
+        return True
 
     def submit_answer(self, question_id: str, selected_index: int, monotonic_ns: Callable[[], int] | None = None) -> AnswerRecord:
         if question_id != self.questions[self.current_index]["id"]:

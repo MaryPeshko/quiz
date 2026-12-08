@@ -28,6 +28,7 @@ async function apiPost<T>(path: string, body: unknown): Promise<T> {
 }
 
 function App() {
+  // `useState` is a **React Hook** that adds state to a function component.
   const [screen, setScreen] = useState<Screen>('start')
   const [language, setLanguage] = useState<Language>(() => {
     const saved = localStorage.getItem('birdquiz-language')
@@ -94,7 +95,7 @@ function App() {
         setLedState('wrong')
       }
       setStatusMessage(data.is_correct ? (language === 'de' ? 'Richtig!' : 'Correct!') : (language === 'de' ? 'Falsch' : 'Wrong'))
-      await new Promise((resolve) => window.setTimeout(resolve, 350))
+      await new Promise((resolve) => window.setTimeout(resolve, 1200))
       setLedState('idle')
       if (data.next_question) {
         setQuestion(data.next_question)
@@ -312,6 +313,18 @@ function App() {
     return () => window.clearInterval(timer)
   }, [screen])
 
+  // When the user returns to the start screen:
+  // Clears any status message; 
+  // Changes the LED state to idle.
+  // Resets the consecutive-correct-answer streak to zero.
+  useEffect(() => {
+    if (screen === 'start') {
+      setStatusMessage('')
+      setLedState('idle')
+      correctStreak.current = 0
+    }
+  }, [screen])
+
   useEffect(() => {
     if (screen !== 'start') return
     const audio = new Audio(ASSETS.audio.attract)
@@ -321,28 +334,6 @@ function App() {
     return () => {
       audio.pause()
       audio.currentTime = 0
-    }
-  }, [screen])
-
-  useEffect(() => {
-    if (screen !== 'challenge' || !question?.media) return
-    const source = question.media.src
-      ? `/${question.media.src}`
-      : ASSETS.audio.attract
-    const audio = new Audio(source)
-    audio.volume = 0.25
-    void audio.play().catch(() => undefined)
-    return () => {
-      audio.pause()
-      audio.currentTime = 0
-    }
-  }, [screen, question?.id])
-
-  useEffect(() => {
-    if (screen === 'start') {
-      setStatusMessage('')
-      setLedState('idle')
-      correctStreak.current = 0
     }
   }, [screen])
 
@@ -419,11 +410,18 @@ function App() {
 
       {screen === 'challenge' && question && (
         <ChallengeScreen
+          challengeId={challengeId}
           question={question}
           questionIndex={questionIndex}
           questionCount={questionCount}
           answerIndex={answerIndex}
           statusMessage={statusMessage}
+          onStartAudioTimer={async (challengeId, questionId) => {
+            await apiPost('/challenges/timer/start', {
+              challenge_id: challengeId,
+              question_id: questionId,
+            })
+          }}
           onSubmitAnswer={(selectedIndex) => void submitAnswer(selectedIndex)}
         />
       )}

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections import deque
 
-from .ports import InputEvent, InputPort, LEDPort, AudioPort
+from .ports import InputEvent, InputPort, deadline_msPort, AudioPort
 
 
 class KeyboardSimulatorAdapter:

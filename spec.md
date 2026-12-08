@@ -82,8 +82,9 @@ For the prototype - only `Start` button.
 - The maximum total score is dynamically calculated as `questions_total * 1000`; the prototype maximum is 4000.
 - `challenge_questions.json` is the authoritative Challenge question source. It uses bilingual `translations` for `en` and `de`, exactly 4 answers per locale, and an exact `correct_answer` match.
 
-- Timer: For image questions, start the timer when the image is shown. For audio questions, start it from the third second of the clip. 
-- Time limit: - Time limit: 10000 ms for image questions, 12000 ms for audio questions.
+- Timer: For image questions, start the timer when the image is shown. For audio questions, start the timer when React confirms successful playback by calling `POST /api/challenges/timer/start`.
+- React starts a 12-second visual countdown after successful audio playback and timer-start confirmation. Replay does not restart the timer.
+- Time limit: 10000 ms for image questions, 12000 ms for audio questions.
 - Valid answer: t <= limit, where t is the answer time in integer milliseconds, measured by the backend with a monotonic clock.
 - Score per question:
     wrong answer, no answer, or t > limit: 0

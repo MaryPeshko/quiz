@@ -54,6 +54,20 @@ def test_challenge_start_answer_and_finish(tmp_path):
             ("challenge-004", 3),
         ]
         for question_id, selected_index in answers:
+            if question_id == "challenge-004":
+                timer_started = client.post("/api/challenges/timer/start", json={
+                    "challenge_id": challenge_id,
+                    "question_id": question_id,
+                })
+                assert timer_started.status_code == 200
+                assert timer_started.json()["timer_started"] is True
+                repeated = client.post("/api/challenges/timer/start", json={
+                    "challenge_id": challenge_id,
+                    "question_id": question_id,
+                })
+                assert repeated.status_code == 200
+                assert repeated.json()["timer_started"] is False
+
             answered = client.post("/api/challenges/answer", json={
                 "challenge_id": challenge_id,
                 "question_id": question_id,

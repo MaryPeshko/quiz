@@ -214,4 +214,161 @@ The mode behavior is implemented in `database_path` property:
 
 ----
 
+React audio
+
+new Audio(...) creates a browser audio request.
+
+```typescript
+const audio = new Audio(ASSETS.audio.attract)
+```
+
+Vite serves files in `public/` directory. The root `assets/audio/...` copy is the source asset, but React only uses it because it is published under `web/public/assets/audio/...`.
+
+<audio autoPlay> requests and plays the audio URL.
+
+`onPlaying`: React Event Handler
+
+A handler is a function passed to React as an event response. Handlers commonly use on names: `onClick`.
+
+it triggers `handleAudioPlaying()`. It listens for the browser’s playing event.
+
+```typescript
+{question.media && <audio
+        autoPlay
+        controls
+        src={question.media.src ? `/${question.media.src}` : ASSETS.audio.attract}
+        onPlaying={handleAudioPlaying}
+      />}
+```
+
+When playback confirms that audio is actually playing, React calls `handleAudioPlaying`.
+`handleAudioPlaying()` calls `onStartAudioTimer(...)`.
+
+`onStartAudioTimer` is a **callback prop**, not a handler imported from App.
+A callback prop is a function passed from a parent component to a child, allowing the child to notify or request work from the parent.
+
+Parent and child describe component relationships in the same JavaScript execution context:
+
+- `App` renders `ChallengeScreen`; therefore `App` is the parent.
+- `ChallengeScreen` is the child.
+
+```typescript
+const handleAudioPlaying = () => {
+    if (!isAudio || !challengeId || timerStartRequested.current) return
+    timerStartRequested.current = true
+
+    void onStartAudioTimer(challengeId, question.id)
+      .then(() => {
+        setRemainingSeconds(12)
+        setTimerActive(true)
+      })
+      .catch(() => {
+        timerStartRequested.current = false
+      })
+  }
+```
+
+It appears in `App.tsx` too. It provides the async callback implementation.
+
+`ChallengeScreen`: invokes the callback and handles success/failure.
+`App`: performs the HTTP request.
+
+
+In App.tsx, that callback performs a request to api:
+
+```typescript
+await apiPost('/challenges/timer/start', {
+  challenge_id: challengeId,
+  question_id: questionId,
+})
+```
+
+--- 
+
+React State
+`useState` is a **React Hook** that adds state to a function component. State is data React stores and re-renders the component when changed.
+
+```javascript
+const [screen, setScreen] = useState<Screen>('start')
+```
+
+It returns an array with two items:
+
+- screen: the current value, initially "start".
+- setScreen: the function that updates it.
+
+TypeScript’s <Screen> specifies that screen can only be one of the values defined in Screen (file `web/src/screens/types.ts`).
+
+For example:
+
+```javascript
+setScreen('challenge')
+```
+
+React updates screen and re-renders App:
+
+```javascript
+ {screen === 'challenge' && question &&
+        <ChallengeScreen />}
+```
+
+
+----
+
+useRef
+
+useRef stores a mutable value that:
+
+- Persists across React re-renders.
+- Does not trigger a re-render when changed.
+- Should be used for internal guards or references, not rendered UI state.
+
+```javascript
+const timerStartRequested = useRef(false)
+```
+
+It's used in `handleAudioPlaying()`"
+
+```javascript
+timerStartRequested.current = true
+```
+
+A useful distinction:
+
+`useState`: UI state that should cause rendering.
+`useRef`: hidden mutable bookkeeping that should not cause rendering.
+
+---
+
+This declares a callback prop, and it is a function.
+
+```javascript
+onStartAudioTimer: (
+    challengeId: string, questionId: string
+  ) => Promise<void>
+```
+
+`onStartAudioTimer` must be a function.
+It returns a `Promise<void>`.
+
+A `Promise` represents the eventual result of asynchronous work — success or failure.
+It means onStartAudioTimer starts work now and later returns:
+
+Success: void means no result value.
+Failure: an error.
+
+`.then()` runs after success.
+`.catch()` runs after failure.
+
+```typescript
+void onStartAudioTimer(challengeId, question.id)
+      .then(() => {
+        setRemainingSeconds(limitSeconds)
+        setTimerActive(true)
+      })
+      .catch(() => {
+        timerStartRequested.current = false
+      })
+```
+
 

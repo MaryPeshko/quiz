@@ -212,7 +212,38 @@ Response `200`:
 
 The backend begins the monotonic question timer when the question is shown. React does not send timer start or elapsed-time values.
 
-## 6. Submit answer
+For image questions, the backend begins the monotonic question timer when the question is shown.
+
+For audio questions, React starts playback, confirms successful playback, and calls `POST /api/challenges/timer/start`. The backend then starts the monotonic timer exactly once. React starts the 12-second visual countdown at the same point. Replay does not restart the timer.
+
+## 6. Start audio question timer
+
+### `POST /api/challenges/timer/start`
+
+Starts the backend timer for an active audio question after successful browser playback.
+
+Request:
+
+```json
+{
+  "challenge_id": "b7f5d2fd-62b7-43ef-a0bc-9a8d4dcdd7e1",
+  "question_id": "challenge-002"
+}
+```
+
+The endpoint applies only to the active audio question. The backend starts `time.monotonic_ns()` and uses `AUDIO_LIMIT_MS = 12000`. Repeated calls for the same question are idempotent and do not restart the timer. The endpoint does not accept or use elapsed time from React.
+
+Success `200`:
+
+```json
+{
+  "accepted": true,
+  "timer_started": true,
+  "limit_ms": 12000
+}
+```
+
+## 7. Submit answer
 
 ### `POST /api/challenges/answer`
 
@@ -271,7 +302,7 @@ Errors:
 - `ANSWER_ALREADY_SUBMITTED`
 - `ANSWER_OUT_OF_RANGE`
 
-## 7. Finish challenge
+## 8. Finish challenge
 
 ### `POST /api/challenges/finish`
 
@@ -315,7 +346,7 @@ The server generates:
 - `device_id` from runtime configuration.
 - `per_question` records from backend state.
 
-## 8. Local leaderboard
+## 9. Local leaderboard
 
 ### `GET /api/leaderboard/local`
 
@@ -335,7 +366,7 @@ Response `200`:
 }
 ```
 
-## 9. Admin authentication
+## 10. Admin authentication
 
 The server listens only on `127.0.0.1`. `/api/admin/*` is unavailable outside the device loopback interface.
 
@@ -432,7 +463,7 @@ Response `200`:
 }
 ```
 
-## 10. Scoring contract
+## 11. Scoring contract
 
 For a selected answer:
 
@@ -445,7 +476,7 @@ For a selected answer:
 
 All timer measurements use Python `time.monotonic_ns()` converted to integer elapsed milliseconds.
 
-## 11. Cloud challenge-run payload
+## 12. Cloud challenge-run payload
 
 The local API is distinct from the future Cloud ingest API. The upload worker creates the signed Cloud payload from this backend-owned run record:
 

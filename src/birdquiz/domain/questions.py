@@ -34,7 +34,12 @@ def load_questions(path: str | Path) -> list[dict[str, Any]]:
         position = question["position"]
         if not isinstance(question_id, str) or not question_id or question_id in ids:
             raise QuestionValidationError("Question ids must be unique non-empty strings")
-        if not isinstance(position, int) or isinstance(position, bool) or position < 1 or position in positions:
+        if (
+            not isinstance(position, int) 
+            or isinstance(position, bool)
+            or position < 1 
+            or position in positions
+            ):
             raise QuestionValidationError("Question positions must be unique positive integers")
         ids.add(question_id)
         positions.add(position)
@@ -65,7 +70,11 @@ def load_questions(path: str | Path) -> list[dict[str, Any]]:
             correct = content["correct_answer"]
             if not isinstance(prompt, str) or not prompt:
                 raise QuestionValidationError("Prompt must be a non-empty string")
-            if not isinstance(answers, list) or len(answers) != 4 or not all(isinstance(answer, str) and answer for answer in answers):
+            if (
+                not isinstance(answers, list) 
+                or len(answers) != 4 
+                or not all(isinstance(answer, str) and answer for answer in answers)
+                ):
                 raise QuestionValidationError("Exactly four answers are required")
             if not isinstance(correct, str) or correct not in answers:
                 raise QuestionValidationError("correct_answer must exactly match an answer")
