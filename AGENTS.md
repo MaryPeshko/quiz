@@ -9,7 +9,7 @@ Raspberry Pi local runtime:
 - SQLite (runs, queue, local leaderboard data)
 - Pytest
 - GPIO/LED layer via adapter pattern (real Pi adapter + simulator adapter)
-- Arcade input on the Pi uses a ZERO DELAY ENCODER USB controller presenting as a USB HID keyboard; read it with `evdev`
+- Arcade input on the Pi uses a ZERO DELAY ENCODER USB controller presenting as a USB HID keyboard; consume it as keyboard events
 - A keyboard simulator emits the same logical input events for laptop development
 
 Kiosk frontend:

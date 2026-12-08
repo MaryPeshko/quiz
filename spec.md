@@ -5,7 +5,7 @@ I need to build a web application that I'm going to run on a Raspberry Pi 5 in t
 ## HARDWARE (with a keyboard simulator for laptop development)
 
 - Arcade input on the Raspberry Pi uses a ZERO DELAY ENCODER USB controller. The device presents itself to Linux as a USB HID keyboard, not as a GPIO-connected input device.
-- Raspberry Pi USB input is implemented with Python `evdev`, reading `/dev/input/event*` devices and decoding keyboard/HID events.
+- Raspberry Pi input is consumed by this program as standard keyboard events produced by the configured USB HID mapping.
 - Laptop development uses the same logical input contract through a keyboard simulator adapter.
 - Confirmed laptop keyboard mapping:
   - `M`: menu/action hold entry point.
@@ -19,9 +19,9 @@ I need to build a web application that I'm going to run on a Raspberry Pi 5 in t
   - Arrow Right: move the nickname selection right.
 - The USB encoder must be configured to emit exactly the logical keys above. One physical arcade button or joystick direction maps to one key.
 - The application must use an adapter-based hardware abstraction: an input port, an LED port, and an audio port.
-- The `evdev` adapter is the production implementation for USB controller input. A keyboard simulator adapter is the laptop development implementation. Both adapters emit the same logical input events.
+- The production input adapter and the keyboard simulator adapter must emit the same logical input events derived from keyboard keys.
 - No direct GPIO implementation is required for the arcade encoder buttons because they use USB HID. GPIO may still be used by a separate future LED or hardware implementation; it is not used for encoder button input.
-- LEDs and audio use hardware abstractions with Raspberry Pi and simulator implementations. The domain and FastAPI code must not depend directly on `evdev`, GPIO, audio drivers, or hardware libraries.
+- LEDs and audio use hardware abstractions with Raspberry Pi and simulator implementations. The domain and FastAPI code must not depend directly on GPIO, audio drivers, or hardware libraries.
 - LED behavior remains: green = correct answer, red = wrong answer, rainbow chase (R, G, B in sequence) = 3 correct in a row or a TOP-10 entry.
 
 ## PHASE 2 LOCAL RUNTIME
@@ -29,7 +29,7 @@ I need to build a web application that I'm going to run on a Raspberry Pi 5 in t
 - Python 3.12 or newer is the supported runtime. Python 3.14 may be used for the current development environment.
 - The Python development virtual environment is `.venv` in the project root.
 - The local runtime uses FastAPI and Uvicorn.
-- Core game logic, timers, scoring, streak state, question selection, and challenge lifecycle must remain pure Python modules with no GPIO, `evdev`, LED, audio, or FastAPI dependencies.
+- Core game logic, timers, scoring, streak state, question selection, and challenge lifecycle must remain pure Python modules with no GPIO, LED, audio, or FastAPI dependencies.
 - SQLite storage is `data/birdquiz.sqlite3` in development and `/var/lib/birdquiz/birdquiz.sqlite3` in production.
 - The leaderboard CSV snapshot is `data/leaderboard.csv`.
 - The SQLite database stores challenge runs, upload queue entries, and admin logs.

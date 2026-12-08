@@ -71,18 +71,11 @@ The preview server normally listens at `http://127.0.0.1:4173`, but it still use
 
 ### Raspberry Pi / Linux development host
 
-Python 3.14 and the native build toolchain are required before installing `evdev`.
+Python 3.14 is required.
 
 ```sh
 sudo apt update
-sudo apt install build-essential python3.14-dev
-```
-
-Confirm that the compiler header exists in the Python 3.14 include directory:
-
-```sh
-python3.14 -c "import sysconfig; print(sysconfig.get_paths()['include'])"
-ls "$(python3.14 -c "import sysconfig; print(sysconfig.get_paths()['include'])")/Python.h"
+sudo apt install python3.14
 ```
 
 The virtual environment must use Python 3.14:
@@ -108,7 +101,7 @@ The Raspberry Pi arcade controls use a ZERO DELAY ENCODER USB controller. It pre
 - `4`: B4 / answer 4
 - Arrow keys: nickname and PIN selection
 
-The exact physical encoder key-report mapping remains the encoder's configured mapping. The `evdev` adapter and laptop keyboard simulator emit the same logical input events. A keyboard or this HID keyboard report is sufficient; no joystick/gamepad API is required.
+The exact physical encoder key-report mapping remains the encoder's configured mapping. The program listens for keyboard events and maps them to logical input events; laptop keyboard simulation must emit the same logical events. No joystick/gamepad API is required.
 
 ## pytest
 

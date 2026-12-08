@@ -26,4 +26,4 @@ assets/audio/**
 assets/challenge/**
 assets/animation/**
 data/leaderboard.csv
-
+data/birdquiz.sqlite3

@@ -164,7 +164,6 @@ Generated files summary:
 - `domain/challenge.py`: challenge lifecycle, timer, scoring, and run payload.
 - `hardware/ports.py`: input, LED, and audio protocols.
 - `hardware/simulator.py`: keyboard and simulated hardware adapters.
-- `hardware/evdev_adapter.py`: initial Pi USB HID adapter.
 - `persistence/database.py`: SQLite schema.
 - `persistence/repository.py`: leaderboard, CSV, queue, nickname, and admin-log operations.
 - `config.py`: environment and database-path configuration.
