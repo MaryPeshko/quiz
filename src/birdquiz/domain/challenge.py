@@ -95,6 +95,31 @@ class Challenge:
         self.question_started_ns = None
         return record
 
+    def submit_no_answer(
+            self, 
+            question_id: str, 
+            monotonic_ns: Callable[[], int] | None = None
+        ) -> AnswerRecord:
+        
+        if question_id != self.questions[self.current_index]["id"]:
+            raise ValueError("question_id does not match active question")
+        if self.question_started_ns is None:
+            raise RuntimeError("Question timer was not started")
+
+        monotonic_ns = monotonic_ns or time.monotonic_ns
+        elapsed_ms = (monotonic_ns() - self.question_started_ns) // 1_000_000
+        question = self.questions[self.current_index]
+        locale = question["translations"][self.language]
+        correct_index = locale["answers"].index(locale["correct_answer"])
+
+        # Use -1 to denote no selected answer in backend run records.
+        record = AnswerRecord(question_id, -1, correct_index, False, elapsed_ms, 0)
+        self.streak = 0
+        self.answers.append(record)
+        self.current_index += 1
+        self.question_started_ns = None
+        return record
+
     def finished(self) -> bool:
         return self.current_index >= len(self.questions)
 

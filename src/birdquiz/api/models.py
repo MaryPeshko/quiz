@@ -37,3 +37,8 @@ class AdminStopRequest(StrictModel):
 class AudioTimerStartRequest(StrictModel):
     challenge_id: str
     question_id: str
+
+
+class NoAnswerRequest(StrictModel):
+    challenge_id: str
+    question_id: str

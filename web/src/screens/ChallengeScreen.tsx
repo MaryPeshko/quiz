@@ -13,6 +13,7 @@ interface ChallengeScreenProps {
   onStartAudioTimer: (
     challengeId: string, questionId: string
   ) => Promise<void>
+  onTimerActivated: (questionId: string) => void
   onSubmitAnswer: (selectedIndex: number) => void
 }
 
@@ -24,6 +25,7 @@ export function ChallengeScreen({
   answerIndex,
   statusMessage,
   onStartAudioTimer,
+  onTimerActivated,
   onSubmitAnswer,
 }: ChallengeScreenProps) {
   const isAudio = question.media?.type === 'audio'
@@ -37,6 +39,7 @@ export function ChallengeScreen({
     timerStartRequested.current = false
     setRemainingSeconds(limitSeconds)
     setTimerActive(!isAudio)
+    if (!isAudio) onTimerActivated(question.id)
   }, [question.id, isAudio, limitSeconds])
 
   useEffect(() => {
@@ -59,6 +62,7 @@ export function ChallengeScreen({
       .then(() => {
         setRemainingSeconds(limitSeconds)
         setTimerActive(true)
+        onTimerActivated(question.id)
       })
       .catch(() => {
         timerStartRequested.current = false

@@ -28,7 +28,7 @@ async function apiPost<T>(path: string, body: unknown): Promise<T> {
 }
 
 function App() {
-  // `useState` is a **React Hook** that adds state to a function component.
+  // 1) Component state (React-managed memory between renders)
   const [screen, setScreen] = useState<Screen>('start')
   const [language, setLanguage] = useState<Language>(() => {
     const saved = localStorage.getItem('birdquiz-language')
@@ -52,13 +52,16 @@ function App() {
   const [ledState, setLedState] = useState<'idle' | 'correct' | 'wrong' | 'rainbow'>('idle')
   const [heronFrame, setHeronFrame] = useState(0)
   const [answerLocked, setAnswerLocked] = useState(false)
+  const [timerActivatedQuestionId, setTimerActivatedQuestionId] = useState<string | null>(null)
   const correctStreak = useRef(0)
   const [pinReturnToStop, setPinReturnToStop] = useState(false)
 
+  // 2) Small synchronization effect: persist language choice.
   useEffect(() => {
     localStorage.setItem('birdquiz-language', language)
   }, [language])
 
+  // 3) Pure UI helpers and async actions (event handlers).
   const toggleLanguage = () => setLanguage((current) => (current === 'en' ? 'de' : 'en'))
 
   const loadLeaderboard = async () => {
@@ -70,6 +73,20 @@ function App() {
   const openLeaderboard = async () => {
     await loadLeaderboard()
     setScreen('leaderboard')
+  }
+
+  const advanceFromChallengeResponse = async (nextQuestion: Question | null) => {
+    setLedState('idle')
+    if (nextQuestion) {
+      setQuestion(nextQuestion)
+      setQuestionIndex((current) => current + 1)
+      setAnswerIndex(0)
+      setStatusMessage('')
+      setAnswerLocked(false)
+      return
+    }
+    await finishChallenge()
+    setAnswerLocked(false)
   }
 
   const submitAnswer = async (selectedIndex: number) => {
@@ -96,21 +113,36 @@ function App() {
       }
       setStatusMessage(data.is_correct ? (language === 'de' ? 'Richtig!' : 'Correct!') : (language === 'de' ? 'Falsch' : 'Wrong'))
       await new Promise((resolve) => window.setTimeout(resolve, 1200))
-      setLedState('idle')
-      if (data.next_question) {
-        setQuestion(data.next_question)
-        setQuestionIndex((current) => current + 1)
-        setAnswerIndex(0)
-        setStatusMessage('')
-        setAnswerLocked(false)
-      } else {
-        await finishChallenge()
-        setAnswerLocked(false)
-      }
+      await advanceFromChallengeResponse(data.next_question)
     } catch (error) {
       setAnswerLocked(false)
       setLedState('wrong')
       setStatusMessage(error instanceof Error ? error.message : 'Answer failed')
+    }
+  }
+
+  // It is an async event handler
+  const submitNoAnswer = async () => {
+    if (!challengeId || !question || answerLocked) return
+    setAnswerLocked(true)
+    setLedState('wrong')
+    correctStreak.current = 0
+    setStatusMessage(language === 'de' ? 'Keine Antwort' : 'No answer')
+
+    try {
+      const data = await apiPost<{
+        accepted: boolean
+        awarded_score: number
+        next_question: Question | null
+      }>('/challenges/no-answer', {
+        challenge_id: challengeId,
+        question_id: question.id,
+      })
+      await new Promise((resolve) => window.setTimeout(resolve, 1200))
+      await advanceFromChallengeResponse(data.next_question)
+    } catch (error) {
+      setAnswerLocked(false)
+      setStatusMessage(error instanceof Error ? error.message : 'No-answer submit failed')
     }
   }
 
@@ -131,6 +163,19 @@ function App() {
     return () => window.clearTimeout(timeout)
   }, [screen])
 
+  // Deadline effect: once a question timer is activated, auto-submit no-answer at limit.
+  useEffect(() => {
+    if (screen !== 'challenge' || !challengeId || !question || answerLocked) return
+    if (timerActivatedQuestionId !== question.id) return
+
+    const limitMs = question.media?.type === 'audio' ? 12_000 : 10_000
+    const timeoutId = window.setTimeout(() => {
+      void submitNoAnswer()
+    }, limitMs)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [screen, challengeId, question, answerLocked, timerActivatedQuestionId])
+
   const startChallenge = async () => {
     setNicknameError('')
     if (nickname.length < 3 || nickname.length > 6) {
@@ -148,6 +193,7 @@ function App() {
       setChallengeId(data.challenge_id)
       setQuestionCount(data.questions_total)
       setQuestion(data.first_question)
+      setTimerActivatedQuestionId(null)
       setQuestionIndex(0)
       setAnswerIndex(0)
       setScreen('challenge')
@@ -206,6 +252,7 @@ function App() {
       await apiPost('/admin/challenge/stop', { confirm: true })
       setChallengeId(null)
       setQuestion(null)
+      setTimerActivatedQuestionId(null)
       setStatusMessage(language === 'de' ? 'Challenge gestoppt' : 'Challenge stopped')
       setScreen('start')
     } catch (error) {
@@ -214,6 +261,7 @@ function App() {
     }
   }
 
+  // 4) Central input router: maps arcade events to screen-specific actions.
   useArcadeInput(
     (input: LogicalInput) => {
       if (screen === 'start') {
@@ -299,6 +347,7 @@ function App() {
       setPin('')
       setPinDigit(0)
       setStatusMessage('')
+      setTimerActivatedQuestionId(null)
       setScreen('pin')
     },
     screen === 'start' || screen === 'challenge',
@@ -321,6 +370,7 @@ function App() {
     if (screen === 'start') {
       setStatusMessage('')
       setLedState('idle')
+      setTimerActivatedQuestionId(null)
       correctStreak.current = 0
     }
   }, [screen])
@@ -337,6 +387,7 @@ function App() {
     }
   }, [screen])
 
+  // 5) Render tree: declarative screen selection based on current state.
   return (
     <main className={`kiosk led-${ledState}`}>
       {screen === 'start' && (
@@ -422,6 +473,7 @@ function App() {
               question_id: questionId,
             })
           }}
+          onTimerActivated={(questionId) => setTimerActivatedQuestionId(questionId)}
           onSubmitAnswer={(selectedIndex) => void submitAnswer(selectedIndex)}
         />
       )}

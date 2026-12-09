@@ -28,6 +28,7 @@ from .models import (
     ChallengeStartRequest,
     NicknameRequest,
     AudioTimerStartRequest,
+    NoAnswerRequest,
 )
 
 # configuring Content Security Policy (CSP), an HTTP security mechanism that helps 
@@ -51,7 +52,10 @@ def utc_iso() -> str:
 
 
 def error_response(status: int, code: str, message: str) -> JSONResponse:
-    return JSONResponse(status_code=status, content={"accepted": False, "error": {"code": code, "message": message}})
+    return JSONResponse(
+        status_code=status, 
+        content={"accepted": False, "error": {"code": code, "message": message}}
+    )
 
 
 def public_question(question: dict, language: str) -> dict:
@@ -222,6 +226,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "awarded_score": record.awarded_score, 
             "next_question": next_question
             }
+
+    @app.post("/api/challenges/no-answer")
+    async def submit_no_answer(body: NoAnswerRequest, request: Request):
+        challenge = app.state.challenges.get(body.challenge_id)
+        if challenge is None:
+            return error_response(404, "ACTIVE_CHALLENGE_NOT_FOUND", "Active challenge was not found")
+        if challenge.finished():
+            return error_response(409, "ANSWER_ALREADY_SUBMITTED", "Challenge is already finished")
+        try:
+            record = challenge.submit_no_answer(body.question_id)
+        except ValueError as exc:
+            return error_response(400, "QUESTION_NOT_ACTIVE", str(exc))
+        except RuntimeError as exc:
+            return error_response(409, "QUESTION_TIMER_NOT_STARTED", str(exc))
+
+        next_question = None
+        if not challenge.finished():
+            challenge.start_current_question()
+            next_question = public_question(
+                challenge.questions[challenge.current_index], challenge.language
+            )
+
+        return {
+            "accepted": True,
+            "awarded_score": record.awarded_score,
+            "next_question": next_question,
+        }
 
     @app.post("/api/challenges/finish")
     async def finish_challenge(body: ChallengeIdRequest):

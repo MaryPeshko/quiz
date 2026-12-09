@@ -243,7 +243,60 @@ Success `200`:
 }
 ```
 
-## 7. Submit answer
+## 7. Submit no-answer at timeout
+
+### `POST /api/challenges/no-answer`
+
+Expires the active question when the player gives no answer by the visual deadline.
+
+Request:
+
+```json
+{
+  "challenge_id": "b7f5d2fd-62b7-43ef-a0bc-9a8d4dcdd7e1",
+  "question_id": "challenge-001"
+}
+```
+
+Rules:
+
+- React calls this exactly at the question deadline.
+- Image questions use a 10-second deadline from question display.
+- Audio questions use a 12-second deadline starting only after successful playback and `POST /api/challenges/timer/start` success.
+- Unanswered questions are scored as `0`.
+
+Response `200`:
+
+```json
+{
+  "accepted": true,
+  "awarded_score": 0,
+  "next_question": {
+    "id": "challenge-002",
+    "position": 2,
+    "difficulty": "easy",
+    "media": null,
+    "image": "assets/challenge/00greattit.jpg",
+    "prompt": "Which bird is shown?",
+    "answers": [
+      "Mute swan",
+      "Great White pelican",
+      "Greater Flamingo",
+      "Stork"
+    ]
+  }
+}
+```
+
+For the final question, `next_question` is `null`.
+
+Errors:
+
+- `ACTIVE_CHALLENGE_NOT_FOUND`
+- `QUESTION_NOT_ACTIVE`
+- `QUESTION_TIMER_NOT_STARTED`
+
+## 8. Submit answer
 
 ### `POST /api/challenges/answer`
 
@@ -302,7 +355,7 @@ Errors:
 - `ANSWER_ALREADY_SUBMITTED`
 - `ANSWER_OUT_OF_RANGE`
 
-## 8. Finish challenge
+## 9. Finish challenge
 
 ### `POST /api/challenges/finish`
 
@@ -346,7 +399,7 @@ The server generates:
 - `device_id` from runtime configuration.
 - `per_question` records from backend state.
 
-## 9. Local leaderboard
+## 10. Local leaderboard
 
 ### `GET /api/leaderboard/local`
 
@@ -366,7 +419,7 @@ Response `200`:
 }
 ```
 
-## 10. Admin authentication
+## 11. Admin authentication
 
 The server listens only on `127.0.0.1`. `/api/admin/*` is unavailable outside the device loopback interface.
 
@@ -463,7 +516,7 @@ Response `200`:
 }
 ```
 
-## 11. Scoring contract
+## 12. Scoring contract
 
 For a selected answer:
 
@@ -476,7 +529,7 @@ For a selected answer:
 
 All timer measurements use Python `time.monotonic_ns()` converted to integer elapsed milliseconds.
 
-## 12. Cloud challenge-run payload
+## 13. Cloud challenge-run payload
 
 The local API is distinct from the future Cloud ingest API. The upload worker creates the signed Cloud payload from this backend-owned run record:
 
