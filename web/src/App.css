@@ -1,5 +1,5 @@
 :root {
-  font-family: Inter, system-ui, sans-serif;
+  font-family: var(--sans);
   color: #162334;
   background: #eaf3f7;
 }
@@ -40,8 +40,8 @@ button {
 }
 
 .start-screen h1 {
-  font-size: clamp(48px, 8vw, 92px);
-  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+  font-size: 48px;
+  color: #ffde59;
 }
 
 .heron {
@@ -65,7 +65,7 @@ button {
 .admin-row {
   min-height: 70px;
   border-radius: 25px;
-  background: rgba(240, 206, 7, 0.94);
+  background: rgba(255, 237, 145, 1.00);
   color: #000000;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
   font-weight: 800;
@@ -121,7 +121,7 @@ button {
   height: 76px;
   border-radius: 12px;
   background: white;
-  font-size: 28px;
+  font-size: 24px;
   box-shadow: 0 4px 12px rgba(35, 75, 100, 0.12);
 }
 
@@ -167,7 +167,7 @@ button {
 .admin-row { width: min(620px, 90vw); }
 
 .question-progress {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 800;
   margin-bottom: 12px;
 }
@@ -179,7 +179,7 @@ button {
   border-radius: 999px;
   background: #17324a;
   color: white;
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 900;
 }
 
@@ -225,7 +225,7 @@ button {
 .leaderboard-list li b { color: #1d6fa5; font-size: 24px; }
 
 .final-score {
-  font-size: clamp(72px, 12vw, 140px);
+  font-size: 48px;
   line-height: 1;
   font-weight: 900;
   color: #1d6fa5;
@@ -237,6 +237,8 @@ button {
 
 @media (max-width: 800px) {
   .screen { padding: 20px; }
+  .start-screen h1 { font-size: 64px; }
+  .final-score { font-size: 72px; }
   .start-actions,
   .answer-grid { grid-template-columns: 1fr; }
   .letter-row button { width: 58px; height: 58px; }
