@@ -1,0 +1,86 @@
+.nickname-screen,
+.pin-screen {
+  background: linear-gradient(135deg, #edf7fa, #dceaf2);
+}
+
+.nickname-screen .status,
+.pin-screen .status { color: #1d6fa5; }
+
+.nickname-value,
+.pin-value {
+  min-width: 480px;
+  margin-bottom: 24px;
+  padding: 18px;
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 8px 24px rgba(35, 75, 100, 0.12);
+  font-size: 48px;
+  letter-spacing: 0.12em;
+}
+
+.letter-grid,
+.digit-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.letter-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.letter-row button,
+.digit-grid button {
+  width: 76px;
+  height: 76px;
+  border-radius: 12px;
+  background: white;
+  font-size: 24px;
+  box-shadow: 0 4px 12px rgba(35, 75, 100, 0.12);
+}
+
+.letter-row button.selected,
+.digit-grid button.selected {
+  outline: 5px solid #f2b44b;
+  background: #fff4d7;
+  transform: translateY(-2px);
+}
+
+.nickname-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.digit-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 76px);
+}
+
+@media (max-width: 800px) {
+  .letter-row button { width: 58px; height: 58px; }
+  .nickname-value,
+  .pin-value { min-width: 280px; }
+  .nickname-actions { flex-wrap: wrap; justify-content: center; }
+}
+
+@media (min-width: 1100px) and (max-width: 1366px) and (min-height: 900px) and (max-aspect-ratio: 13/10) {
+  .nickname-value,
+  .pin-value {
+    min-width: 620px;
+    font-size: 62px;
+  }
+
+  .letter-row button,
+  .digit-grid button {
+    width: 86px;
+    height: 86px;
+    font-size: 30px;
+  }
+
+  .digit-grid {
+    grid-template-columns: repeat(5, 86px);
+  }
+}

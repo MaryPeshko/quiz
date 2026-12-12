@@ -80,7 +80,7 @@ h2 {
 }
 
 h1 {
-  font-size: 56px;
+  font-size: 32px;
   letter-spacing: 0;
   margin: 32px 0;
   @media (max-width: 1024px) {

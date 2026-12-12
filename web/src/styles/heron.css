@@ -1,0 +1,120 @@
+.start-hero {
+  position: relative;
+  width: 100vw;
+  max-width: none;
+  height: 360px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+  margin-bottom: 8px;
+  isolation: isolate;
+}
+
+.start-hero h1 {
+  max-width: 14ch;
+  text-align: center;
+  font-size: clamp(56px, 6vw, 82px);
+  line-height: 1.28;
+  margin: 0;
+  position: relative;
+  z-index: 1;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+.heron {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  z-index: 3;
+  width: 380px;
+  height: 380px;
+  object-fit: contain;
+  pointer-events: none;
+  margin-left: 0;
+  will-change: transform;
+  transform: translate(0, -46%);
+  animation: heron-fly-5x4 11.5s linear infinite;
+}
+
+@keyframes heron-fly-5x4 {
+  0% { transform: translate(0, -41%); }
+  6% { transform: translate(calc(-6vw - 28px), -55%); }
+  12.5% { transform: translate(calc(-12.5vw - 58px), -41%); }
+  18% { transform: translate(calc(-18vw - 83px), -55%); }
+  25% { transform: translate(calc(-25vw - 115px), -41%); }
+  31% { transform: translate(calc(-31vw - 143px), -55%); }
+  37.5% { transform: translate(calc(-37.5vw - 173px), -41%); }
+  44% { transform: translate(calc(-44vw - 202px), -55%); }
+  50% { transform: translate(calc(-50vw - 230px), -41%); }
+  56% { transform: translate(calc(-56vw - 258px), -55%); }
+  62.5% { transform: translate(calc(-62.5vw - 288px), -55%); }
+  75% { transform: translate(calc(-75vw - 345px), -41%); }
+  87.5% { transform: translate(calc(-87.5vw - 403px), -55%); }
+  100% { transform: translate(calc(-100vw - 460px), -41%); }
+}
+
+@media (min-width: 1100px) and (max-width: 1366px) and (min-height: 900px) and (max-aspect-ratio: 13/10) {
+  .start-hero {
+    height: 390px;
+  }
+
+  .heron {
+    width: 420px;
+    height: 420px;
+    transform: translate(0, -45%);
+    animation: heron-fly-kiosk 12.2s linear infinite;
+  }
+}
+
+@media (min-aspect-ratio: 14/9) {
+  .start-hero {
+    height: 300px;
+  }
+
+  .start-hero h1 {
+    font-size: clamp(52px, 4.8vw, 74px);
+    line-height: 1.22;
+    max-width: 16ch;
+  }
+
+  .heron {
+    width: 300px;
+    height: 300px;
+    transform: translate(0, -47%);
+    animation: heron-fly-wide 9s linear infinite;
+  }
+}
+
+@keyframes heron-fly-wide {
+  0% { transform: translate(0, -47%); }
+  16.67% { transform: translate(calc(-16.67vw - 60px), -51%); }
+  33.33% { transform: translate(calc(-33.33vw - 120px), -47%); }
+  50% { transform: translate(calc(-50vw - 180px), -43%); }
+  66.67% { transform: translate(calc(-66.67vw - 240px), -47%); }
+  83.33% { transform: translate(calc(-83.33vw - 300px), -51%); }
+  100% { transform: translate(calc(-100vw - 360px), -47%); }
+}
+
+@keyframes heron-fly-kiosk {
+  0% { transform: translate(0, -45%); }
+  12.5% { transform: translate(calc(-12.5vw - 62px), -50%); }
+  25% { transform: translate(calc(-25vw - 125px), -45%); }
+  37.5% { transform: translate(calc(-37.5vw - 187px), -40%); }
+  50% { transform: translate(calc(-50vw - 250px), -45%); }
+  62.5% { transform: translate(calc(-62.5vw - 312px), -50%); }
+  75% { transform: translate(calc(-75vw - 375px), -45%); }
+  87.5% { transform: translate(calc(-87.5vw - 437px), -40%); }
+  100% { transform: translate(calc(-100vw - 500px), -45%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heron {
+    animation: none;
+    left: 50%;
+    transform: translate(-50%, -46%);
+  }
+}

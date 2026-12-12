@@ -1,0 +1,83 @@
+.challenge-screen {
+  background: linear-gradient(135deg, #edf7fa, #dceaf2);
+}
+
+.challenge-screen .status { color: #1d6fa5; }
+
+.question-progress {
+  font-size: 24px;
+  font-weight: 800;
+  margin-bottom: 12px;
+}
+
+.question-timer {
+  min-width: 112px;
+  margin-bottom: 12px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #17324a;
+  color: white;
+  font-size: 24px;
+  font-weight: 900;
+}
+
+.answer-image {
+  width: min(420px, 55vw);
+  max-height: 35vh;
+  object-fit: contain;
+  border-radius: 16px;
+  margin-bottom: 18px;
+  filter: contrast(1.15) saturate(0.9);
+}
+
+.answer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(260px, 420px));
+  gap: 14px;
+}
+
+.answer-grid button { padding: 18px; }
+
+.answer-grid button span {
+  display: inline-block;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: #1d6fa5;
+  color: white;
+  padding: 5px 9px;
+}
+
+.answer-grid button.selected {
+  outline: 5px solid #f2b44b;
+  background: #fff4d7;
+  transform: translateY(-2px);
+}
+
+.challenge-screen audio { margin: 0 0 18px; }
+
+@media (max-width: 800px) {
+  .answer-grid { grid-template-columns: 1fr; }
+}
+
+@media (min-width: 1100px) and (max-width: 1366px) and (min-height: 900px) and (max-aspect-ratio: 13/10) {
+  .question-progress,
+  .question-timer {
+    font-size: 30px;
+  }
+
+  .answer-image {
+    width: min(560px, 62vw);
+    max-height: 40vh;
+  }
+
+  .answer-grid {
+    width: min(980px, 92vw);
+    grid-template-columns: repeat(2, minmax(340px, 1fr));
+    gap: 18px;
+  }
+
+  .answer-grid button span {
+    font-size: 22px;
+    padding: 7px 12px;
+  }
+}

@@ -1,0 +1,48 @@
+.leaderboard-screen {
+  background: linear-gradient(135deg, #edf7fa, #dceaf2);
+}
+
+.leaderboard-screen .status { color: #1d6fa5; }
+
+.leaderboard-list {
+  width: min(760px, 92vw);
+  list-style: none;
+  padding: 0;
+  margin: 0 0 20px;
+}
+
+.leaderboard-list li {
+  display: grid;
+  grid-template-columns: 80px 1fr 140px;
+  align-items: center;
+  min-height: 58px;
+  margin-bottom: 8px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 4px 14px rgba(35, 75, 100, 0.1);
+}
+
+.leaderboard-list li span { font-weight: 900; }
+.leaderboard-list li strong { font-size: 24px; }
+.leaderboard-list li b { color: #1d6fa5; font-size: 24px; }
+
+.podium li:nth-child(1) { background: #fff4bf; }
+.podium li:nth-child(2) { background: #eef3f5; }
+.podium li:nth-child(3) { background: #f2dfca; }
+
+@media (min-width: 1100px) and (max-width: 1366px) and (min-height: 900px) and (max-aspect-ratio: 13/10) {
+  .leaderboard-list {
+    width: min(920px, 94vw);
+  }
+
+  .leaderboard-list li {
+    min-height: 72px;
+    padding: 12px 20px;
+  }
+
+  .leaderboard-list li strong,
+  .leaderboard-list li b {
+    font-size: 30px;
+  }
+}

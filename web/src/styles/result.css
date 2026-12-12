@@ -1,0 +1,22 @@
+.result-screen {
+  background: linear-gradient(135deg, #edf7fa, #dceaf2);
+}
+
+.result-screen .status { color: #1d6fa5; }
+
+.final-score {
+  font-size: 48px;
+  line-height: 1;
+  font-weight: 900;
+  color: #1d6fa5;
+}
+
+@media (max-width: 800px) {
+  .final-score { font-size: 72px; }
+}
+
+@media (min-width: 1100px) and (max-width: 1366px) and (min-height: 900px) and (max-aspect-ratio: 13/10) {
+  .final-score {
+    font-size: 30px;
+  }
+}

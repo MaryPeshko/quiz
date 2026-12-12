@@ -1,0 +1,32 @@
+.admin-screen {
+  background: linear-gradient(135deg, #edf7fa, #dceaf2);
+  gap: 12px;
+}
+
+.admin-row {
+  width: min(620px, 90vw);
+  min-height: 70px;
+  border-radius: 25px;
+  background: rgba(255, 237, 145, 1.00);
+  color: #000000;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  font-weight: 800;
+}
+
+.admin-row.selected {
+  outline: 5px solid #f2b44b;
+  background: #fff4d7;
+  transform: translateY(-2px);
+}
+
+.admin-screen .status {
+  color: #1d6fa5;
+}
+
+@media (min-width: 1100px) and (max-width: 1366px) and (min-height: 900px) and (max-aspect-ratio: 13/10) {
+  .admin-row {
+    min-height: 88px;
+    font-size: 30px;
+    padding: 14px 18px;
+  }
+}

@@ -30,12 +30,14 @@ export function StartScreen({
            url('${ASSETS.startScreen.background}')`,
       }}
     >
-      <h1>WHAT BIRD IS IT?</h1>
-      <img
-        className="heron"
-        src={ASSETS.animation.heronFrames[heronFrame]}
-        alt="Heron"
-      />
+      <div className="start-hero">
+        <h1>WHAT BIRD IS IT?</h1>
+        <img
+          className="heron"
+          src={ASSETS.animation.heronFrames[heronFrame]}
+          alt="Heron"
+        />
+      </div>
       <div className="start-actions">
         <button onClick={onFreePlay}>
           <span>B1</span>

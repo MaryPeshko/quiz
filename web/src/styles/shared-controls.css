@@ -1,0 +1,35 @@
+.start-actions button,
+.answer-grid button,
+.nickname-actions button,
+.confirm-button,
+.back-button,
+.admin-row {
+  min-height: 70px;
+  border-radius: 25px;
+  background: rgba(255, 237, 145, 1.00);
+  color: #000000;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  font-weight: 800;
+}
+
+.nickname-actions button,
+.confirm-button,
+.back-button {
+  min-width: 190px;
+  padding: 12px 18px;
+}
+
+.confirm-button { margin-top: 20px; }
+
+@media (min-width: 1100px) and (max-width: 1366px) and (min-height: 900px) and (max-aspect-ratio: 13/10) {
+  .start-actions button,
+  .answer-grid button,
+  .nickname-actions button,
+  .confirm-button,
+  .back-button,
+  .admin-row {
+    min-height: 88px;
+    font-size: 30px;
+    padding: 14px 18px;
+  }
+}

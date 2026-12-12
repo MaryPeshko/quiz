@@ -20,8 +20,6 @@ interface ChallengeScreenProps {
 export function ChallengeScreen({
   challengeId,
   question,
-  questionIndex,
-  questionCount,
   answerIndex,
   statusMessage,
   onStartAudioTimer,
@@ -71,7 +69,6 @@ export function ChallengeScreen({
 
   return (
     <section className="screen challenge-screen">
-      <div className="question-progress">{questionIndex + 1} / {questionCount}</div>
       <div className="question-timer" aria-live="polite">
         {isAudio && !timerActive
           ? 'Starting audio…'
