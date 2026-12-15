@@ -11,6 +11,7 @@ interface NicknameScreenProps {
   onAddLetter: () => void
   onStartChallenge: () => void
   onDeleteLetter: () => void
+  onReturn: () => void
 }
 
 export function NicknameScreen({
@@ -24,6 +25,7 @@ export function NicknameScreen({
   onAddLetter,
   onStartChallenge,
   onDeleteLetter,
+  onReturn,
 }: NicknameScreenProps) {
   return (
     <section className="screen nickname-screen">
@@ -46,6 +48,7 @@ export function NicknameScreen({
         <button onClick={onAddLetter}>B1 {language === 'de' ? 'Buchstabe' : 'Add letter'}</button>
         <button onClick={onStartChallenge}>B2 {language === 'de' ? 'Start' : 'Start'}</button>
         <button onClick={onDeleteLetter}>B3 {language === 'de' ? 'Löschen' : 'Delete'}</button>
+        <button onClick={onReturn}> {language === 'de' ? 'Zurück' : 'Return'}</button>
       </div>
       {nicknameError && <p className="error">{nicknameError}</p>}
     </section>

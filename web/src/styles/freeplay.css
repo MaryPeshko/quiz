@@ -1,0 +1,69 @@
+.freeplay-start-screen {
+  background: linear-gradient(135deg, #edf7fa, #dceaf2);
+}
+
+.freeplay-start-button {
+  min-width: 280px;
+  padding: 22px 34px;
+  font-size: clamp(24px, 3vw, 36px);
+}
+
+.freeplay-start-button span {
+  display: inline-block;
+  margin-right: 14px;
+  border-radius: 50%;
+  background: #1d6fa5;
+  color: white;
+  padding: 7px 12px;
+}
+
+.freeplay-screen .freeplay-replay {
+  margin: 0 0 16px;
+  padding: 10px 18px;
+}
+
+.freeplay-result-screen {
+  background: linear-gradient(135deg, #edf7fa, #dceaf2);
+}
+
+.freeplay-result-status {
+  margin: 0 0 10px;
+  color: #1d6fa5;
+  font-size: clamp(30px, 4vw, 52px);
+  font-weight: 900;
+}
+
+.freeplay-correct-answer {
+  margin: 8px 0 24px;
+  font-size: clamp(22px, 2.4vw, 32px);
+}
+
+.freeplay-result-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(260px, 420px));
+  gap: 14px;
+}
+
+.freeplay-result-actions button {
+  padding: 18px;
+}
+
+.freeplay-result-actions button span {
+  display: inline-block;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: #1d6fa5;
+  color: white;
+  padding: 5px 9px;
+}
+
+.freeplay-return-hint {
+  margin-top: 20px;
+  opacity: 0.75;
+}
+
+@media (max-width: 800px) {
+  .freeplay-result-actions {
+    grid-template-columns: 1fr;
+  }
+}

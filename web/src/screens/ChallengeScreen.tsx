@@ -74,7 +74,7 @@ export function ChallengeScreen({
           ? 'Starting audio…'
           : `${remainingSeconds.toFixed(1)} s`}
       </div>
-      <h1>{question.prompt}</h1>
+      <h2>{question.prompt}</h2>
       {question.image && <img className="answer-image" src={`/${question.image}`} alt="Bird" />}
       {question.media && <audio
         autoPlay

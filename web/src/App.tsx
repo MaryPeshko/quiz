@@ -4,6 +4,7 @@ import './styles/shared-controls.css'
 import './styles/start.css'
 import './styles/nickname-pin.css'
 import './styles/challenge.css'
+import './styles/freeplay.css'
 import './styles/leaderboard.css'
 import './styles/result.css'
 import './styles/admin.css'
@@ -13,13 +14,17 @@ import { useArcadeInput } from './hooks/useArcadeInput'
 import type { LogicalInput } from './input/keyboardAdapter'
 import { StartScreen } from './screens/StartScreen'
 import { NicknameScreen } from './screens/NicknameScreen'
+import { NicknameExitConfirmScreen } from './screens/NicknameExitConfirmScreen'
 import { ChallengeScreen } from './screens/ChallengeScreen'
+import { FreeplayStartScreen } from './screens/FreeplayStartScreen'
+import { FreeplayScreen } from './screens/FreeplayScreen'
+import { FreeplayResultScreen } from './screens/FreeplayResultScreen'
 import { PinScreen } from './screens/PinScreen'
 import { AdminScreen } from './screens/AdminScreen'
 import { LeaderboardScreen } from './screens/LeaderboardScreen'
 import { ResultScreen } from './screens/ResultScreen'
 import { StopConfirmScreen } from './screens/StopConfirmScreen'
-import type { Language, LeaderboardRecord, Question, Result, Screen } from './screens/types'
+import type { FreeplayResult, Language, LeaderboardRecord, Question, Result, Screen } from './screens/types'
 
 const API = '/api'
 const LETTER_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']
@@ -50,6 +55,10 @@ function App() {
   const [pinDigit, setPinDigit] = useState(0)
   const [adminIndex, setAdminIndex] = useState(0)
   const [challengeId, setChallengeId] = useState<string | null>(null)
+  const [freeplayId, setFreeplayId] = useState<string | null>(null)
+  const [freeplayQuestion, setFreeplayQuestion] = useState<Question | null>(null)
+  const [freeplayQuestionKey, setFreeplayQuestionKey] = useState(0)
+  const [freeplayResult, setFreeplayResult] = useState<FreeplayResult | null>(null)
   const [question, setQuestion] = useState<Question | null>(null)
   const [questionIndex, setQuestionIndex] = useState(0)
   const [questionCount, setQuestionCount] = useState(0)
@@ -165,9 +174,98 @@ function App() {
     }
   }
 
+  const startFreeplay = async () => {
+    setStatusMessage('')
+    try {
+      const data = await apiPost<{
+        accepted: boolean
+        freeplay_id: string
+        status: 'question_active' | 'awaiting_choice'
+        question: Question
+        result?: FreeplayResult
+      }>('/freeplay/start', { language })
+      setFreeplayId(data.freeplay_id)
+      if (data.status === 'awaiting_choice' && data.result) {
+        setFreeplayQuestion(data.question)
+        setFreeplayQuestionKey((key) => key + 1)
+        setFreeplayResult(data.result)
+        setScreen('freeplay-result')
+        return
+      }
+      setFreeplayQuestion(data.question)
+      setFreeplayQuestionKey((key) => key + 1)
+      setFreeplayResult(null)
+      setAnswerIndex(0)
+      setAnswerLocked(false)
+      setScreen('freeplay')
+    } catch (error) {
+      setStatusMessage(error instanceof Error ? error.message : 'Could not start Freeplay')
+    }
+  }
+
+  const submitFreeplayAnswer = async (selectedIndex: number) => {
+    if (!freeplayId || !freeplayQuestion || answerLocked) return
+    setAnswerLocked(true)
+    try {
+      const data = await apiPost<FreeplayResult & { accepted: boolean }>('/freeplay/answer', {
+        freeplay_id: freeplayId,
+        question_id: freeplayQuestion.id,
+        selected_index: selectedIndex,
+      })
+      setFreeplayResult(data)
+      setLedState(data.is_correct ? 'correct' : 'wrong')
+      setScreen('freeplay-result')
+    } catch (error) {
+      setAnswerLocked(false)
+      setStatusMessage(error instanceof Error ? error.message : 'Answer failed')
+    }
+  }
+
+  const submitFreeplayNoAnswer = async () => {
+    if (!freeplayId || !freeplayQuestion || answerLocked) return
+    setAnswerLocked(true)
+    try {
+      const data = await apiPost<FreeplayResult & { accepted: boolean }>('/freeplay/no-answer', {
+        freeplay_id: freeplayId,
+        question_id: freeplayQuestion.id,
+      })
+      setFreeplayResult(data)
+      setLedState('wrong')
+      setScreen('freeplay-result')
+    } catch (error) {
+      setAnswerLocked(false)
+      setStatusMessage(error instanceof Error ? error.message : 'Timeout submit failed')
+    }
+  }
+
+  const nextFreeplayQuestion = async () => {
+    if (!freeplayId) return
+    try {
+      const data = await apiPost<{ accepted: boolean; question: Question }>('/freeplay/next', {
+        freeplay_id: freeplayId,
+      })
+      setFreeplayQuestion(data.question)
+      setFreeplayQuestionKey((key) => key + 1)
+      setFreeplayResult(null)
+      setAnswerIndex(0)
+      setAnswerLocked(false)
+      setStatusMessage('')
+      setLedState('idle')
+      setScreen('freeplay')
+    } catch (error) {
+      setStatusMessage(error instanceof Error ? error.message : 'Could not load next question')
+    }
+  }
+
   useEffect(() => {
     if (screen !== 'result') return
     const timeout = window.setTimeout(() => setScreen('start'), 10000)
+    return () => window.clearTimeout(timeout)
+  }, [screen])
+
+  useEffect(() => {
+    if (screen !== 'freeplay-result') return
+    const timeout = window.setTimeout(() => setScreen('start'), 15_000)
     return () => window.clearTimeout(timeout)
   }, [screen])
 
@@ -204,6 +302,7 @@ function App() {
       setTimerActivatedQuestionId(null)
       setQuestionIndex(0)
       setAnswerIndex(0)
+      setAnswerLocked(false)
       setScreen('challenge')
     } catch (error) {
       setNicknameError(error instanceof Error ? error.message : 'Could not start challenge')
@@ -273,7 +372,10 @@ function App() {
   useArcadeInput(
     (input: LogicalInput) => {
       if (screen === 'start') {
-        if (input === 'b1') return
+        if (input === 'b1') {
+          void startFreeplay()
+          return
+        }
         if (input === 'b2') {
           setScreen('nickname')
           setNickname('')
@@ -311,7 +413,19 @@ function App() {
         }
         if (input === 'b2') void startChallenge()
         if (input === 'b3') setNickname((value) => value.slice(0, -1))
-        if (input === 'b4') setNickname((value) => value.slice(0, -1))
+        if (input === 'b4') setScreen('nickname-exit-confirm')
+        return
+      }
+
+      if (screen === 'nickname-exit-confirm') {
+        if (input === 'b1') {
+          setNickname('')
+          setNicknameError('')
+          setLetterRow(1)
+          setLetterColumn(0)
+          setScreen('start')
+        }
+        if (input === 'b2') setScreen('nickname')
         return
       }
 
@@ -336,6 +450,27 @@ function App() {
         if (input === 'b4') void submitAnswer(3)
         if (input === 'up') setAnswerIndex((i) => (i - 1 + 4) % 4)
         if (input === 'down') setAnswerIndex((i) => (i + 1) % 4)
+        return
+      }
+
+      if (screen === 'freeplay-start') {
+        if (input === 'b1') void startFreeplay()
+        return
+      }
+
+      if (screen === 'freeplay') {
+        if (input === 'b1') void submitFreeplayAnswer(0)
+        if (input === 'b2') void submitFreeplayAnswer(1)
+        if (input === 'b3') void submitFreeplayAnswer(2)
+        if (input === 'b4') void submitFreeplayAnswer(3)
+        if (input === 'up') setAnswerIndex((i) => (i - 1 + 4) % 4)
+        if (input === 'down') setAnswerIndex((i) => (i + 1) % 4)
+        return
+      }
+
+      if (screen === 'freeplay-result') {
+        if (input === 'b1') void nextFreeplayQuestion()
+        if (input === 'b2') setScreen('start')
         return
       }
 
@@ -403,7 +538,7 @@ function App() {
           language={language}
           heronFrame={heronFrame}
           statusMessage={statusMessage}
-          onFreePlay={() => undefined}
+          onFreePlay={() => setScreen('freeplay-start')}
           onChallenge={() => {
             setScreen('nickname')
             setNickname('')
@@ -434,6 +569,21 @@ function App() {
           }}
           onStartChallenge={() => void startChallenge()}
           onDeleteLetter={() => setNickname((value) => value.slice(0, -1))}
+          onReturn={() => setScreen('nickname-exit-confirm')}
+        />
+      )}
+
+      {screen === 'nickname-exit-confirm' && (
+        <NicknameExitConfirmScreen
+          language={language}
+          onYes={() => {
+            setNickname('')
+            setNicknameError('')
+            setLetterRow(1)
+            setLetterColumn(0)
+            setScreen('start')
+          }}
+          onNo={() => setScreen('nickname')}
         />
       )}
 
@@ -483,6 +633,42 @@ function App() {
           }}
           onTimerActivated={(questionId) => setTimerActivatedQuestionId(questionId)}
           onSubmitAnswer={(selectedIndex) => void submitAnswer(selectedIndex)}
+        />
+      )}
+
+      {screen === 'freeplay-start' && (
+        <FreeplayStartScreen
+          onStart={() => void startFreeplay()}
+        />
+      )}
+
+      {screen === 'freeplay' && freeplayQuestion && (
+        <FreeplayScreen
+          key={freeplayQuestionKey}
+          language={language}
+          question={freeplayQuestion}
+          questionKey={freeplayQuestionKey}
+          answerIndex={answerIndex}
+          statusMessage={statusMessage}
+          onStartAudioTimer={async (questionId) => {
+            if (!freeplayId) throw new Error('FREEPLAY_SESSION_NOT_FOUND')
+            await apiPost('/freeplay/timer/start', {
+              freeplay_id: freeplayId,
+              question_id: questionId,
+            })
+          }}
+          onSubmitAnswer={(selectedIndex) => void submitFreeplayAnswer(selectedIndex)}
+          onTimeUp={() => void submitFreeplayNoAnswer()}
+        />
+      )}
+
+      {screen === 'freeplay-result' && freeplayQuestion && freeplayResult && (
+        <FreeplayResultScreen
+          language={language}
+          question={freeplayQuestion}
+          result={freeplayResult}
+          onNewQuestion={() => void nextFreeplayQuestion()}
+          onBackToStart={() => setScreen('start')}
         />
       )}
 

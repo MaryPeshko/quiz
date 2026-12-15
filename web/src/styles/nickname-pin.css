@@ -1,5 +1,6 @@
 .nickname-screen,
-.pin-screen {
+.pin-screen,
+.nickname-exit-confirm-screen {
   background: linear-gradient(135deg, #edf7fa, #dceaf2);
 }
 
@@ -54,6 +55,27 @@
   margin-top: 18px;
 }
 
+.nickname-exit-confirm-actions {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.nickname-exit-confirm-actions button {
+  min-width: 220px;
+  padding: 18px 24px;
+}
+
+.nickname-exit-confirm-actions button span {
+  display: inline-block;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: #1d6fa5;
+  color: white;
+  padding: 5px 9px;
+}
+
 .digit-grid {
   display: grid;
   grid-template-columns: repeat(5, 76px);
@@ -64,6 +86,7 @@
   .nickname-value,
   .pin-value { min-width: 280px; }
   .nickname-actions { flex-wrap: wrap; justify-content: center; }
+  .nickname-exit-confirm-actions { flex-wrap: wrap; }
 }
 
 @media (min-width: 1100px) and (max-width: 1366px) and (min-height: 900px) and (max-aspect-ratio: 13/10) {

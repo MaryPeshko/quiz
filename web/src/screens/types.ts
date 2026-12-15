@@ -3,7 +3,11 @@ export type Language = 'en' | 'de'
 export type Screen =
   | 'start'
   | 'nickname'
+  | 'nickname-exit-confirm'
   | 'challenge'
+  | 'freeplay-start'
+  | 'freeplay'
+  | 'freeplay-result'
   | 'result'
   | 'leaderboard'
   | 'pin'
@@ -18,6 +22,13 @@ export type Question = {
   image: string | null
   prompt: string
   answers: string[]
+}
+
+export type FreeplayResult = {
+  answered: boolean
+  selected_index: number | null
+  is_correct: boolean
+  correct_answer: string
 }
 
 export type LeaderboardRecord = {

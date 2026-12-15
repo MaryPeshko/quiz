@@ -24,6 +24,7 @@ __pycache__/
 data/*.json
 assets/audio/**
 assets/challenge/**
+assets/freeplay/**
 assets/animation/**
 data/leaderboard.csv
 data/birdquiz.sqlite3

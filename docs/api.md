@@ -5,7 +5,7 @@ The local API is the contract between the React kiosk UI and the Python FastAPI 
 - Bind the server to `127.0.0.1` only.
 - The React UI must use same-origin URLs under `/api/*`.
 - React sends input events and answer selections.
-- Python owns timers, scoring, streak state, question selection, challenge lifecycle, run persistence, and nickname uniqueness.
+- Python owns question timers, correctness, question selection, challenge lifecycle, run persistence, and nickname uniqueness. Freeplay has no scoring; its question/session state is transient and held in memory.
 - React must not compute scores or elapsed times.
 - No Cloud or browser data is authoritative for Challenge scoring.
 
@@ -134,6 +134,160 @@ Response `200`:
 ```
 
 The response deliberately excludes `correct_answer`. Correct answers remain in the Python backend.
+
+## Freeplay
+
+Freeplay uses `data/freeplay_questions.json`. Its question IDs use the `freeplay-NNN` form (for example, `freeplay-001`), separate from Challenge IDs. Its question images and audio files are stored under `assets/freeplay/`. It has a separate randomized question deck and does not change Challenge question order or state.
+
+The backend holds one transient Freeplay session in memory. It selects questions randomly without replacement until the pool is exhausted, then shuffles a new cycle. Returning to the start screen does not discard the session; entering Freeplay again resumes the deck. Any question already answered or timed out counts as passed: if its feedback choice was abandoned by returning to the start screen or by the 15-second inactivity timeout, the next Freeplay start advances to the following question. A process restart may discard the session and create a new one on the next entry.
+
+Freeplay never writes a run, score, nickname, leaderboard record, upload queue item, or session/timing data to SQLite. Correct-answer feedback is returned only by Freeplay endpoints; Challenge responses continue to withhold correct answers.
+
+Question timing uses the same authoritative backend monotonic clock and limits as Challenge: 10,000 ms for images, and 12,000 ms for audio. The backend starts an image timer when the question is issued. For audio, React starts playback and calls the Freeplay timer-start endpoint only after successful playback; the backend starts the timer then. Replay does not restart it. React displays the countdown and submits the answer or no-answer event; the backend validates elapsed time and determines correctness.
+
+After answer or timeout, Freeplay returns correctness and the localized correct answer, with no score. React shows the feedback and offers B1 `New question` or B2 `Back to startscreen`. React starts a 15-second inactivity countdown when feedback/choices are shown. If no choice is made, it returns to the start screen without discarding the backend session. Choosing `New question` requests another question immediately. If the player re-enters Freeplay while that choice is pending, `/api/freeplay/start` advances to and returns the next question instead of restoring old feedback.
+
+### `POST /api/freeplay/start`
+
+Creates a Freeplay session if none exists, otherwise resumes the in-memory session. If the previous question is completed and its feedback choice was abandoned, this call advances to the next question. The request language is `en` or `de` and defaults to `en`.
+
+Request:
+
+```json
+{
+  "language": "en"
+}
+```
+
+For a new session or an active question, the response contains the active question:
+
+```json
+{
+  "accepted": true,
+  "freeplay_id": "4e6f0b52-2130-4b6a-9477-637af5e37731",
+  "status": "question_active",
+  "question": {
+    "id": "freeplay-001",
+    "position": 1,
+    "difficulty": "easy",
+    "media": null,
+    "image": "assets/freeplay/00greattit.jpg",
+    "prompt": "Which bird is shown?",
+    "answers": ["House Sparrow", "Pheasant", "Long-eared owl", "Great Tit"]
+  }
+}
+```
+
+When a question is active, repeated calls return that same question and do not restart its timer. If the previous question is completed, the first call advances once and returns the next question with `status: "question_active"`.
+
+### `POST /api/freeplay/timer/start`
+
+Starts the backend timer for the active audio question after successful playback.
+
+Request:
+
+```json
+{
+  "freeplay_id": "4e6f0b52-2130-4b6a-9477-637af5e37731",
+  "question_id": "freeplay-004"
+}
+```
+
+The backend starts `time.monotonic_ns()` and uses a 12,000 ms limit. Repeated calls for the same active question are idempotent and do not restart the timer. No elapsed time is accepted from React.
+
+Success response:
+
+```json
+{
+  "accepted": true,
+  "timer_started": true,
+  "limit_ms": 12000
+}
+```
+
+### `POST /api/freeplay/answer`
+
+Submits one answer for the active question.
+
+Request:
+
+```json
+{
+  "freeplay_id": "4e6f0b52-2130-4b6a-9477-637af5e37731",
+  "question_id": "freeplay-001",
+  "selected_index": 3
+}
+```
+
+`selected_index` must be an integer from `0` through `3`. The backend checks the active question, timer, and elapsed time. Each question accepts one terminal event. A correct answer submitted within the limit returns `is_correct: true`; an incorrect answer returns `false`. A late answer is rejected with `QUESTION_TIME_EXPIRED`; the UI then submits no-answer. The response includes the localized `correct_answer` for Freeplay feedback and has no score or next question.
+
+Success response:
+
+```json
+{
+  "accepted": true,
+  "answered": true,
+  "selected_index": 3,
+  "is_correct": true,
+  "correct_answer": "Great Tit"
+}
+```
+
+### `POST /api/freeplay/no-answer`
+
+Submits the timeout event for the active question. The backend verifies that the question timer has started and the deadline has elapsed. An early request is rejected with `QUESTION_TIME_NOT_EXPIRED`. An unanswered question is not scored; the response provides feedback and waits for the player's next choice.
+
+Request:
+
+```json
+{
+  "freeplay_id": "4e6f0b52-2130-4b6a-9477-637af5e37731",
+  "question_id": "freeplay-001"
+}
+```
+
+Success response:
+
+```json
+{
+  "accepted": true,
+  "answered": false,
+  "selected_index": null,
+  "is_correct": false,
+  "correct_answer": "Great Tit"
+}
+```
+
+### `POST /api/freeplay/next`
+
+Selects and returns the next question after the current question has been answered or timed out. It is called for the B1 `New question` choice. The backend advances the deck once; after exhaustion it shuffles a new cycle. The first question of a cycle may match the last question of the preceding cycle. Image timing starts when the response issues the question; audio timing waits for `/timer/start`.
+
+Request:
+
+```json
+{
+  "freeplay_id": "4e6f0b52-2130-4b6a-9477-637af5e37731"
+}
+```
+
+Success response:
+
+```json
+{
+  "accepted": true,
+  "question": {
+    "id": "freeplay-002",
+    "position": 2,
+    "difficulty": "easy",
+    "media": null,
+    "image": "assets/freeplay/2WhiteStorkColorline-8x.png",
+    "prompt": "Which bird is shown?",
+    "answers": ["Mute swan", "Pelican", "Flamingo", "Stork"]
+  }
+}
+```
+
+Freeplay endpoints use the common error envelope. Relevant stable error codes include `FREEPLAY_SESSION_NOT_FOUND`, `QUESTION_NOT_ACTIVE`, `QUESTION_ALREADY_COMPLETED`, `QUESTION_TIMER_NOT_STARTED`, `QUESTION_TIME_NOT_EXPIRED`, `QUESTION_TIME_EXPIRED`, `ANSWER_OUT_OF_RANGE`, and `FREEPLAY_CHOICE_NOT_AVAILABLE`.
 
 ## 4. Nickname validation
 

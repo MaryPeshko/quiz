@@ -65,7 +65,18 @@ Leaderboard shows only local results.
 
 ### Free Play
 
-no nickname, no score. Show the correct answer after each question. Uses the free pool.
+Freeplay is a question-at-a-time quiz using `data/freeplay_questions.json`.
+
+- Questions use the same schema as Challenge questions: stable question metadata, bilingual `en`/`de` translations, four answers, and an exact `correct_answer` match. Image questions use `media: null`; audio questions use the existing MP3 metadata format.
+- Freeplay question IDs use the separate `freeplay-NNN` form, starting with `freeplay-001`.
+- All Freeplay question images and audio files are stored under `assets/freeplay/`; mirror those files under `web/public/assets/freeplay/` so the kiosk can load them locally. Freeplay question paths must not reference `assets/challenge/` or `assets/audio/`.
+- Python selects questions randomly from the Freeplay pool without repeats until the pool is exhausted, then shuffles a new cycle. The backend owns question selection, correctness, and authoritative elapsed-time checks.
+- The Freeplay session is transient and held in memory only. If the player returns to the start screen and re-enters Freeplay during the same runtime, resume the existing shuffled deck. Any answered or timed-out question counts as passed even if the player leaves before choosing `New question`; re-entry advances to the next question. After a process restart, the session may be discarded and a new one created.
+- Image and audio questions use the same 10,000 ms and 12,000 ms limits as Challenge. The backend starts image timing when the question is shown. For audio, React starts playback and calls the Freeplay timer-start endpoint after successful playback; replay does not restart the timer.
+- React displays the countdown and submits the selected answer or no-answer event. Freeplay does not award or display points. After an answer or timeout, show whether the answer was correct and show the correct answer.
+- After that feedback, offer `New question` on B1 and `Back to startscreen` on B2. If neither is chosen within 15 seconds, return to the start screen. The inactivity countdown starts after answer/timeout; choosing `New question` clears it, and a new inactivity countdown starts only after the next question ends.
+- If the player leaves during post-question feedback or the 15-second inactivity countdown expires, return to the start screen. On re-entry, do not restore the old result screen; advance to the next question in the shuffled deck.
+- Freeplay has no nickname, scoring, leaderboard, run record, upload, or SQLite persistence. Timing/session state is not written to the database.
 
 What info must be visible before game starts?
 
@@ -100,7 +111,6 @@ Design choice. A floor of 50 points means a correct answer is always worth more 
 - The first prototype currently contains 4 questions and therefore has a maximum score of 4000.
 - `challenge_questions.json` is authoritative for Challenge mode and is bilingual in a `translations` structure for `en` and `de`.
 - Each locale provides a `prompt`, exactly 4 answer strings, and a `correct_answer` that exactly matches one answer.
-- In the prototype, Challenge mode is the only mode being built.
 
 ### Nickname
 

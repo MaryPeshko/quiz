@@ -16,6 +16,14 @@ from fastapi.responses import JSONResponse
 
 from ..config import Settings, load_settings
 from ..domain.challenge import Challenge
+from ..domain.freeplay import (
+    Freeplay,
+    QuestionAlreadyCompleted,
+    QuestionNotActive,
+    QuestionTimeExpired,
+    QuestionTimeNotExpired,
+    QuestionTimerNotStarted,
+)
 from ..domain.questions import QuestionValidationError, load_questions
 from ..domain.scoring import AUDIO_LIMIT_MS, validate_nickname
 from ..persistence.database import Database
@@ -29,6 +37,11 @@ from .models import (
     NicknameRequest,
     AudioTimerStartRequest,
     NoAnswerRequest,
+    FreeplayAnswerRequest,
+    FreeplayIdRequest,
+    FreeplayNoAnswerRequest,
+    FreeplayStartRequest,
+    FreeplayTimerStartRequest,
 )
 
 # configuring Content Security Policy (CSP), an HTTP security mechanism that helps 
@@ -76,6 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     database = Database(settings.database_path)
     repository = LeaderboardRepository(database, settings.birdquiz_csv_path)
     questions = load_questions("data/challenge_questions.json")
+    freeplay_questions = load_questions("data/freeplay_questions.json")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -87,6 +101,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.database = database
     app.state.repository = repository
     app.state.questions = questions
+    app.state.freeplay_questions = freeplay_questions
+    app.state.freeplay_session = None
     app.state.challenges = {} # dict[str, Challenge]
     app.state.admin_sessions = {} # dict[str, float]
     app.state.request_times = defaultdict(list) # dict[str, list[float]] 
@@ -138,6 +154,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 detail={"code": "ADMIN_SESSION_REQUIRED", "message": "Admin login required"}
                 )
 
+    def get_freeplay(freeplay_id: str) -> Freeplay | None:
+        session = app.state.freeplay_session
+        if session is None or session.freeplay_id != freeplay_id:
+            return None
+        return session
+
+    def freeplay_result_payload(session: Freeplay) -> dict:
+        result = session.result
+        if result is None:
+            raise RuntimeError("Freeplay result is not available")
+        return {
+            "answered": result.answered,
+            "selected_index": result.selected_index,
+            "is_correct": result.is_correct,
+            "correct_answer": result.correct_answer,
+        }
+
     @app.exception_handler(RequestValidationError)
     async def validation_handler(request: Request, exc: RequestValidationError):
         return error_response(400, "INVALID_REQUEST", "Request validation failed")
@@ -175,6 +208,93 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "language": language, 
             "questions": [public_question(question, language) for question in questions]
             }
+
+    @app.post("/api/freeplay/start")
+    async def start_freeplay(body: FreeplayStartRequest):
+        # new session
+        session = app.state.freeplay_session
+        if session is None:
+            session = Freeplay(freeplay_questions, body.language)
+            app.state.freeplay_session = session
+        else:
+            session.set_language(body.language)
+        if session.awaiting_choice:
+            # A completed question is passed even if the player left before
+            # choosing "New question". Advance once when Freeplay is re-entered.
+            session.next_question()
+        return {
+            "accepted": True,
+            "freeplay_id": session.freeplay_id,
+            "status": "question_active",
+            "question": public_question(session.current_question, session.language),
+        }
+
+    @app.post("/api/freeplay/timer/start")
+    async def start_freeplay_audio_timer(body: FreeplayTimerStartRequest):
+        session = get_freeplay(body.freeplay_id)
+        if session is None:
+            return error_response(404, "FREEPLAY_SESSION_NOT_FOUND", "Freeplay session was not found")
+        try:
+            started = session.start_audio_timer(body.question_id)
+        except QuestionAlreadyCompleted as exc:
+            return error_response(409, "QUESTION_ALREADY_COMPLETED", str(exc))
+        except QuestionNotActive as exc:
+            return error_response(400, "QUESTION_NOT_ACTIVE", str(exc))
+        except ValueError as exc:
+            return error_response(400, "INVALID_AUDIO_QUESTION", str(exc))
+        return {
+            "accepted": True,
+            "timer_started": started,
+            "limit_ms": AUDIO_LIMIT_MS,
+        }
+
+    @app.post("/api/freeplay/answer")
+    async def submit_freeplay_answer(body: FreeplayAnswerRequest):
+        session = get_freeplay(body.freeplay_id)
+        if session is None:
+            return error_response(404, "FREEPLAY_SESSION_NOT_FOUND", "Freeplay session was not found")
+        try:
+            result = session.submit_answer(body.question_id, body.selected_index)
+        except QuestionAlreadyCompleted as exc:
+            return error_response(409, "QUESTION_ALREADY_COMPLETED", str(exc))
+        except QuestionNotActive as exc:
+            return error_response(400, "QUESTION_NOT_ACTIVE", str(exc))
+        except QuestionTimerNotStarted as exc:
+            return error_response(409, "QUESTION_TIMER_NOT_STARTED", str(exc))
+        except QuestionTimeExpired as exc:
+            return error_response(409, "QUESTION_TIME_EXPIRED", str(exc))
+        return {"accepted": True, **freeplay_result_payload(session)}
+
+    @app.post("/api/freeplay/no-answer")
+    async def submit_freeplay_no_answer(body: FreeplayNoAnswerRequest):
+        session = get_freeplay(body.freeplay_id)
+        if session is None:
+            return error_response(404, "FREEPLAY_SESSION_NOT_FOUND", "Freeplay session was not found")
+        try:
+            session.submit_no_answer(body.question_id)
+        except QuestionAlreadyCompleted as exc:
+            return error_response(409, "QUESTION_ALREADY_COMPLETED", str(exc))
+        except QuestionNotActive as exc:
+            return error_response(400, "QUESTION_NOT_ACTIVE", str(exc))
+        except QuestionTimerNotStarted as exc:
+            return error_response(409, "QUESTION_TIMER_NOT_STARTED", str(exc))
+        except QuestionTimeNotExpired as exc:
+            return error_response(409, "QUESTION_TIME_NOT_EXPIRED", str(exc))
+        return {"accepted": True, **freeplay_result_payload(session)}
+
+    @app.post("/api/freeplay/next")
+    async def next_freeplay_question(body: FreeplayIdRequest):
+        session = get_freeplay(body.freeplay_id)
+        if session is None:
+            return error_response(404, "FREEPLAY_SESSION_NOT_FOUND", "Freeplay session was not found")
+        try:
+            next_question = session.next_question()
+        except QuestionNotActive as exc:
+            return error_response(409, "FREEPLAY_CHOICE_NOT_AVAILABLE", str(exc))
+        return {
+            "accepted": True,
+            "question": public_question(next_question, session.language),
+        }
 
     @app.post("/api/nicknames/validate")
     async def validate_nickname_request(body: NicknameRequest, request: Request):
