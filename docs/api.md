@@ -89,6 +89,7 @@ Response `200`:
 ```json
 {
   "default_language": "en",
+  "challenge_enabled": false,
   "challenge_question_count": 4,
   "challenge_max_score": 4000,
   "image_limit_ms": 10000,
@@ -330,6 +331,7 @@ Errors:
 ### `POST /api/challenges/start`
 
 Starts a Challenge and creates a server-owned run session.
+This endpoint returns `403 CHALLENGE_NOT_ACTIVE` while the tournament is disabled. The enabled state is persisted in SQLite and defaults to `false` on a new installation. Freeplay endpoints are not gated by this setting.
 
 Request:
 
@@ -591,7 +593,7 @@ Request:
 
 ```json
 {
-  "pin": "0801"
+  "pin": "2222"
 }
 ```
 
@@ -620,30 +622,29 @@ Failure `401`:
 
 Failed attempts are rate-limited and recorded in the admin log.
 
-### `POST /api/admin/challenge/start`
+### `GET /api/admin/challenge/availability`
 
-Starts or prepares a Challenge from the physical M-button/admin flow.
+Returns the current persisted Challenge availability. Requires an active admin session.
 
 Response `200`:
 
 ```json
 {
   "accepted": true,
-  "status": "challenge_ready"
+  "enabled": false
 }
 ```
 
-Requires an active admin session.
+### `POST /api/admin/challenge/availability`
 
-### `POST /api/admin/challenge/stop`
-
-Stops the active Challenge after server-side confirmation.
+Enables or disables the tournament. Requires both an active admin session and a fresh correct PIN for each state change. The kiosk opens the Admin panel by holding M for three seconds from the start screen; players cannot enable Challenge from the player flow.
 
 Request:
 
 ```json
 {
-  "confirm": true
+  "enabled": true,
+  "pin": "2222"
 }
 ```
 
@@ -652,11 +653,36 @@ Response `200`:
 ```json
 {
   "accepted": true,
-  "status": "challenge_stopped"
+  "enabled": true
 }
 ```
 
-Requires an active admin session.
+Wrong PIN returns `401 INVALID_ADMIN_PIN`; repeated failures are rate-limited with `429 ADMIN_LOGIN_RATE_LIMITED`. The PIN is never logged or persisted. The public `/api/config` response includes `challenge_enabled`; the backend still enforces the setting on `POST /api/challenges/start`.
+
+### `POST /api/admin/challenge/stop`
+
+Stops the specified active Challenge session after server-side confirmation. This ends that run without saving a leaderboard result and does not change tournament availability; use `/api/admin/challenge/availability` to prevent new runs from starting.
+
+Request:
+
+```json
+{
+  "confirm": true,
+  "challenge_id": "b7f5d2fd-62b7-43ef-a0bc-9a8d4dcdd7e1"
+}
+```
+
+Response `200`:
+
+```json
+{
+  "accepted": true,
+  "status": "challenge_stopped",
+  "challenge_id": "b7f5d2fd-62b7-43ef-a0bc-9a8d4dcdd7e1"
+}
+```
+
+Requires an active admin session. Returns `404 ACTIVE_CHALLENGE_NOT_FOUND` if that session is no longer active.
 
 ### `POST /api/admin/logout`
 

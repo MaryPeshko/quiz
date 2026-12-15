@@ -28,3 +28,18 @@ def test_sqlite_schema_and_run_persistence(tmp_path):
     else:
         raise AssertionError("Duplicate nickname was accepted")
     database.close()
+
+
+def test_challenge_availability_defaults_off_and_persists(tmp_path):
+    database_path = tmp_path / "settings.sqlite3"
+    database = Database(database_path)
+    repository = LeaderboardRepository(database, tmp_path / "leaderboard.csv")
+    assert repository.challenge_enabled() is False
+    repository.set_challenge_enabled(True)
+    assert repository.challenge_enabled() is True
+    database.close()
+
+    reopened = Database(database_path)
+    reopened_repository = LeaderboardRepository(reopened, tmp_path / "leaderboard.csv")
+    assert reopened_repository.challenge_enabled() is True
+    reopened.close()

@@ -19,19 +19,6 @@ Prod mode run:
 APP_ENV=production PYTHONPATH=src python -m uvicorn birdquiz.api.app:app --host 127.0.0.1 --port 8000
 ```
 
-CSP
-
-Set env value (optional):
-
-BIRDQUIZ_CSP_MODE=strict
-BIRDQUIZ_CSP_MODE=relaxed
-BIRDQUIZ_CSP_MODE=off
-
-If not set:
-
-APP_ENV=production -> strict
-APP_ENV=development -> relaxed
-
 Quick check after start:
 
 http://127.0.0.1:8000/api/health
@@ -68,6 +55,11 @@ npm run preview
 The preview server normally listens at `http://127.0.0.1:4173`, but it still uses the `/api` proxy only if the Vite preview configuration includes one. For this project, run React through `npm run dev` while developing so `/api/*` reaches FastAPI.
 
 ## Prerequisites
+
+### Challenge tournament
+
+- **Set the PIN:** Set `BIRDQUIZ_ADMIN_PIN=1234` in `/etc/birdquiz/env` (production) or `etc/birdquiz/env` (development). Restrict the file with `chmod 600`; restart the API after changing it. Never commit the file.
+- **Enable/disable:** On the start screen, hold M for 3 seconds and enter the PIN. Choose Enable or Disable Challenge, then enter the PIN again to confirm.
 
 ### Raspberry Pi / Linux development host
 
@@ -113,4 +105,17 @@ The exact physical encoder key-report mapping remains the encoder's configured m
 PYTHONPATH=src .venv/bin/python -m compileall -q src tests && 
 PYTHONPATH=src .venv/bin/python -m pytest -q
 ```
+
+CSP
+
+Set env value (optional):
+
+BIRDQUIZ_CSP_MODE=strict
+BIRDQUIZ_CSP_MODE=relaxed
+BIRDQUIZ_CSP_MODE=off
+
+If not set:
+
+APP_ENV=production -> strict
+APP_ENV=development -> relaxed
 

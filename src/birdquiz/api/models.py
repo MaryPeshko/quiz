@@ -30,8 +30,14 @@ class AdminLoginRequest(StrictModel):
     pin: str = Field(min_length=4, max_length=4)
 
 
+class AdminChallengeAvailabilityRequest(StrictModel):
+    enabled: bool
+    pin: str = Field(min_length=4, max_length=4)
+
+
 class AdminStopRequest(StrictModel):
     confirm: bool
+    challenge_id: str
 
 
 class AudioTimerStartRequest(StrictModel):

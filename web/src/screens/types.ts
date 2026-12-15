@@ -2,6 +2,7 @@ export type Language = 'en' | 'de'
 
 export type Screen =
   | 'start'
+  | 'about-challenge'
   | 'nickname'
   | 'nickname-exit-confirm'
   | 'challenge'

@@ -1,7 +1,22 @@
+import secrets
+import os
+
+import pytest
 from fastapi.testclient import TestClient
+
+# The module-level ASGI app is created during import. Provide an ephemeral test
+# PIN before importing it so tests never depend on a developer's real env file.
+os.environ["BIRDQUIZ_ADMIN_PIN"] = f"{secrets.randbelow(10_000):04d}"
 
 from birdquiz.api.app import create_app
 from birdquiz.config import Settings
+
+
+@pytest.fixture(autouse=True)
+def admin_pin_env(monkeypatch):
+    pin = f"{secrets.randbelow(10_000):04d}"
+    monkeypatch.setenv("BIRDQUIZ_ADMIN_PIN", pin)
+    return pin
 
 
 def isolated_app(tmp_path):
@@ -22,6 +37,7 @@ def test_health_config_and_leaderboard(tmp_path):
         config = client.get("/api/config")
         assert config.status_code == 200
         assert config.json()["challenge_question_count"] == 4
+        assert config.json()["challenge_enabled"] is False
 
         leaderboard = client.get("/api/leaderboard/local")
         assert leaderboard.status_code == 200
@@ -40,9 +56,15 @@ def test_unknown_field_and_nickname_validation(tmp_path):
         assert unknown.json()["error"]["code"] == "INVALID_REQUEST"
 
 
-def test_challenge_start_answer_and_finish(tmp_path):
+def test_challenge_start_answer_and_finish(tmp_path, admin_pin_env):
     app = isolated_app(tmp_path)
     with TestClient(app) as client:
+        client.post("/api/admin/login", json={"pin": admin_pin_env})
+        enabled = client.post("/api/admin/challenge/availability", json={
+            "enabled": True,
+            "pin": admin_pin_env,
+        })
+        assert enabled.status_code == 200
         started = client.post("/api/challenges/start", json={"nickname": "peter", "language": "en"})
         assert started.status_code == 200
         challenge_id = started.json()["challenge_id"]
@@ -172,16 +194,17 @@ def test_freeplay_timeout_and_audio_timer(tmp_path, monkeypatch):
         assert reentered.json()["question"]["id"] == "freeplay-001"
 
 
-def test_admin_pin_login_sessions_and_logout(tmp_path):
+def test_admin_pin_login_sessions_and_logout(tmp_path, admin_pin_env):
     app = isolated_app(tmp_path)
     with TestClient(app) as client:
         denied = client.post("/api/admin/challenge/start")
         assert denied.status_code == 401
 
-        bad = client.post("/api/admin/login", json={"pin": "0000"})
+        wrong_pin = f"{(int(admin_pin_env) + 1) % 10_000:04d}"
+        bad = client.post("/api/admin/login", json={"pin": wrong_pin})
         assert bad.status_code == 401
 
-        good = client.post("/api/admin/login", json={"pin": "0801"})
+        good = client.post("/api/admin/login", json={"pin": admin_pin_env})
         assert good.status_code == 200
         assert good.headers.get("set-cookie")
 
@@ -190,3 +213,112 @@ def test_admin_pin_login_sessions_and_logout(tmp_path):
 
         logout = client.post("/api/admin/logout")
         assert logout.status_code == 200
+
+
+def test_challenge_availability_requires_admin_session_and_fresh_pin(tmp_path, admin_pin_env):
+    app = isolated_app(tmp_path)
+    with TestClient(app) as client:
+        disabled_start = client.post("/api/challenges/start", json={
+            "nickname": "peter",
+            "language": "en",
+        })
+        assert disabled_start.status_code == 403
+        assert disabled_start.json()["error"]["code"] == "CHALLENGE_NOT_ACTIVE"
+
+        # Freeplay stays available while the Challenge tournament is disabled.
+        freeplay = client.post("/api/freeplay/start", json={"language": "en"})
+        assert freeplay.status_code == 200
+
+        unauthorized = client.post("/api/admin/challenge/availability", json={
+            "enabled": True,
+            "pin": admin_pin_env,
+        })
+        assert unauthorized.status_code == 401
+
+        assert client.post("/api/admin/login", json={"pin": admin_pin_env}).status_code == 200
+        wrong_pin = f"{(int(admin_pin_env) + 1) % 10_000:04d}"
+        bad_pin = client.post("/api/admin/challenge/availability", json={
+            "enabled": True,
+            "pin": wrong_pin,
+        })
+        assert bad_pin.status_code == 401
+        assert client.get("/api/config").json()["challenge_enabled"] is False
+
+        current = client.get("/api/admin/challenge/availability")
+        assert current.status_code == 200
+        assert current.json()["enabled"] is False
+
+        enabled = client.post("/api/admin/challenge/availability", json={
+            "enabled": True,
+            "pin": admin_pin_env,
+        })
+        assert enabled.status_code == 200
+        assert enabled.json()["enabled"] is True
+        assert client.get("/api/config").json()["challenge_enabled"] is True
+
+        disabled = client.post("/api/admin/challenge/availability", json={
+            "enabled": False,
+            "pin": admin_pin_env,
+        })
+        assert disabled.status_code == 200
+        assert disabled.json()["enabled"] is False
+        assert client.get("/api/config").json()["challenge_enabled"] is False
+
+
+def test_challenge_availability_rejects_bad_pin_requests_and_rate_limits(tmp_path, admin_pin_env):
+    app = isolated_app(tmp_path)
+    with TestClient(app) as client:
+        client.post("/api/admin/login", json={"pin": admin_pin_env})
+        wrong_pin = f"{(int(admin_pin_env) + 1) % 10_000:04d}"
+        for _ in range(5):
+            response = client.post("/api/admin/challenge/availability", json={
+                "enabled": True,
+            "pin": wrong_pin,
+            })
+            assert response.status_code == 401
+
+        limited = client.post("/api/admin/challenge/availability", json={
+            "enabled": True,
+            "pin": admin_pin_env,
+        })
+        assert limited.status_code == 429
+
+        malformed = client.post("/api/admin/challenge/availability", json={
+            "enabled": True,
+            "pin": "123",
+        })
+        assert malformed.status_code == 400
+
+
+def test_admin_can_stop_active_challenge_session(tmp_path, admin_pin_env):
+    app = isolated_app(tmp_path)
+    with TestClient(app) as client:
+        client.post("/api/admin/login", json={"pin": admin_pin_env})
+        enabled = client.post("/api/admin/challenge/availability", json={
+            "enabled": True,
+            "pin": admin_pin_env,
+        })
+        assert enabled.status_code == 200
+
+        started = client.post("/api/challenges/start", json={
+            "nickname": "peter",
+            "language": "en",
+        })
+        challenge_id = started.json()["challenge_id"]
+        assert challenge_id in app.state.challenges
+
+        stopped = client.post("/api/admin/challenge/stop", json={
+            "confirm": True,
+            "challenge_id": challenge_id,
+        })
+        assert stopped.status_code == 200
+        assert stopped.json()["challenge_id"] == challenge_id
+        assert challenge_id not in app.state.challenges
+        assert client.get("/api/config").json()["challenge_enabled"] is True
+
+        not_found = client.post("/api/admin/challenge/stop", json={
+            "confirm": True,
+            "challenge_id": challenge_id,
+        })
+        assert not_found.status_code == 404
+        assert not_found.json()["error"]["code"] == "ACTIVE_CHALLENGE_NOT_FOUND"

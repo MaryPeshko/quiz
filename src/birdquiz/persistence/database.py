@@ -37,6 +37,10 @@ CREATE TABLE IF NOT EXISTS admin_logs (
     detail TEXT,
     created_at_utc TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_runs_score ON challenge_runs(total_score DESC, finished_at_utc ASC);
 CREATE INDEX IF NOT EXISTS idx_queue_next_attempt ON upload_queue(next_attempt_at_utc);
 """
@@ -51,6 +55,10 @@ class Database:
         self.connection.row_factory = sqlite3.Row
         self.connection.execute("PRAGMA foreign_keys = ON")
         self.connection.executescript(SCHEMA)
+        self.connection.execute(
+            "INSERT OR IGNORE INTO app_settings(key, value) VALUES ('challenge_enabled', '0')"
+        )
+        self.connection.commit()
 
     def close(self) -> None:
         self.connection.close()

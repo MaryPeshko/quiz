@@ -86,7 +86,7 @@ For the prototype - only `Start` button.
 
 What info must be visible before game starts?
 
-For the prototype - only `Start` button.
+When enabled, the start-screen `Challenge` button opens the nickname flow. When disabled, it opens an About Challenge screen with a way back to the start screen. The backend must reject Challenge starts while disabled; Free Play remains available.
 
 - Challenge: the player enters a unique lowercase nickname of 3-6 characters. Everyone gets the same questions from `challenge_questions.json`, in fixed JSON order.
 - The challenge loads `questions_total` dynamically from the number of entries in `challenge_questions.json`; the prototype currently uses 4 questions.
@@ -129,21 +129,21 @@ Design choice. A floor of 50 points means a correct answer is always worth more 
 
 ### Admin menu
 
-(reachable only via button M): start challenge, stop challenge, back. No admin over the network.
+(reachable only through the kiosk controls): enable/disable the Challenge tournament, stop an active Challenge session, and log out. Admin controls are not exposed over the network.
 
-How should admin menu be opened from start screen?
-Hold M for 3 seconds as the entry point, followed by a PIN entered on the four answer buttons.
+Hold M for 3 seconds on the start screen, then enter the PIN using the four answer buttons. During an active Challenge, the same hold-and-PIN flow allows the admin to stop that session.
 
-- The prototype four-digit admin PIN is `0801`.
 - Production secrets are loaded from `/etc/birdquiz/env`.
 - The production environment file must have owner access restricted to the service account/root and mode `0600`.
 - The environment variable name is `BIRDQUIZ_ADMIN_PIN`.
 - Project development and deployment examples use `etc/birdquiz/env.example`; they must never contain the real production PIN or cloud secrets.
 - The local copy of the environment file for the project may be stored at `etc/birdquiz/env`, but it must be excluded by `.gitignore` and never committed.
 - `/api/admin/*` is served only on loopback and requires successful server-side PIN verification. A browser-only PIN check is not sufficient.
-- Admin sessions require re-authentication for privileged actions. PIN values must never be returned in API responses or written to logs.
+- Challenge availability is manually enabled/disabled from the start-screen Admin panel, persists in SQLite, and defaults to disabled on a new installation. The kiosk reads it from `GET /api/config`; the backend enforces it on every Challenge start. Free Play is unaffected.
+- Each availability change requires an active admin session and fresh PIN verification. Rate-limit failed attempts; never store or log PINs.
+- Stopping an active Challenge is a separate, PIN-protected action: it terminates that session without saving a result and does not change tournament availability.
 
-Stopping a game with M. Requiring the PIN for stopping a challenge, and keep the in-game stop only for free play.
+Stopping Free Play remains an in-game action and does not require the admin PIN. Stopping a Challenge session requires the admin PIN as described above.
 
 ## QUESTIONS
 

@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,7 +12,7 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     birdquiz_device_id: str = "birdquiz-pi-01"
-    birdquiz_admin_pin: str = "0801"
+    birdquiz_admin_pin: str = Field(min_length=4, max_length=4, pattern=r"^[0-9]{4}$")
     birdquiz_database_path: str = "data/birdquiz.sqlite3"
     birdquiz_csv_path: str = "data/leaderboard.csv"
     birdquiz_csp_mode: str | None = None

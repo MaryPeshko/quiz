@@ -1,0 +1,63 @@
+.about-challenge-screen {
+    background: linear-gradient(145deg, #0d3444, #1d6b7b 58%, #b8d5c7);
+    color: #fff;
+}
+
+.about-challenge-card {
+    width: min(760px, 94vw);
+    padding: clamp(28px, 5vw, 50px);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 32px;
+    background: rgba(8, 38, 54, 0.78);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.25);
+}
+
+.about-challenge-card h1 {
+    margin: 20px 0 12px;
+    color: #ffde59;
+    font-size: clamp(40px, 7vw, 54px);
+}
+
+.about-challenge-card p {
+    margin: 20px 0 20px;
+    font-size: clamp(16px, 3vw, 24px);
+    line-height: 1.45;
+}
+
+.about-challenge-card .about-eyebrow {
+    margin: 0 0 10px;
+    color: #a9d8d0;
+    font-size: 16px;
+    font-weight: 400;
+    letter-spacing: 0.2em;
+}
+
+.about-challenge-card .about-lead {
+    font-weight: 400;
+    text-align: left;
+}
+
+.about-challenge-card .about-status {
+    color: #ffd1a8;
+    font-size: 16px;
+}
+
+.about-back-button {
+    margin-top: 20px;
+    padding: 18px 34px;
+    border-radius: 18px;
+    background: #ffde59;
+    color: #132d38;
+    font-weight: 900;
+    font-size: 16px;
+}
+
+.admin-availability {
+    margin: 0 0 8px;
+    font-size: 22px;
+}
+
+.admin-row:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}

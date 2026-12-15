@@ -29,6 +29,7 @@ from ..domain.scoring import AUDIO_LIMIT_MS, validate_nickname
 from ..persistence.database import Database
 from ..persistence.repository import LeaderboardRepository
 from .models import (
+    AdminChallengeAvailabilityRequest,
     AdminLoginRequest,
     AdminStopRequest,
     AnswerRequest,
@@ -154,6 +155,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 detail={"code": "ADMIN_SESSION_REQUIRED", "message": "Admin login required"}
                 )
 
+    def verify_admin_pin(host: str, pin: str, action: str) -> JSONResponse | None:
+        now = time.monotonic()
+        failures = app.state.login_failures[host]
+        failures[:] = [stamp for stamp in failures if now - stamp < 300]
+        if len(failures) >= 5:
+            repository.log_admin(action, False, "rate_limited")
+            return error_response(429, "ADMIN_LOGIN_RATE_LIMITED", "Too many failed PIN attempts")
+        if not hmac.compare_digest(pin, settings.birdquiz_admin_pin):
+            failures.append(now)
+            repository.log_admin(action, False, None)
+            return error_response(401, "INVALID_ADMIN_PIN", "Invalid PIN")
+        app.state.login_failures.pop(host, None)
+        return None
+
     def get_freeplay(freeplay_id: str) -> Freeplay | None:
         session = app.state.freeplay_session
         if session is None or session.freeplay_id != freeplay_id:
@@ -193,6 +208,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def config():
         return {
             "default_language": "en",
+            "challenge_enabled": repository.challenge_enabled(),
             "challenge_question_count": len(questions),
             "challenge_max_score": len(questions) * 1000,
             "image_limit_ms": 10000,
@@ -308,6 +324,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/challenges/start")
     async def start_challenge(body: ChallengeStartRequest, request: Request):
+        if not repository.challenge_enabled():
+            return error_response(403, "CHALLENGE_NOT_ACTIVE", "Challenge tournament is not active")
         if not validate_nickname(body.nickname):
             return error_response(
                 400, "INVALID_NICKNAME_FORMAT", "Nickname must contain 3 to 6 lowercase letters"
@@ -407,23 +425,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/admin/login")
     async def admin_login(body: AdminLoginRequest, request: Request, response: Response):
         host = request.client.host if request.client else "unknown"
-        now = time.monotonic()
-        failures = app.state.login_failures[host]
-        failures[:] = [stamp for stamp in failures if now - stamp < 300]
-        if len(failures) >= 5:
-            repository.log_admin("admin_login", False, "rate_limited")
-            return error_response(429, "ADMIN_LOGIN_RATE_LIMITED", "Too many failed login attempts")
-        if not hmac.compare_digest(body.pin, settings.birdquiz_admin_pin):
-            failures.append(now)
-            repository.log_admin("admin_login", False, None)
-            return error_response(401, "INVALID_ADMIN_PIN", "Invalid PIN")
+        pin_error = verify_admin_pin(host, body.pin, "admin_login")
+        if pin_error is not None:
+            return pin_error
         session_id = secrets.token_urlsafe(32)
         expires = time.monotonic() + 15 * 60
         app.state.admin_sessions[session_id] = expires
-        app.state.login_failures.pop(host, None)
         repository.log_admin("admin_login", True, None)
         response.set_cookie("birdquiz_admin", session_id, httponly=True, samesite="strict", max_age=900)
         return {"accepted": True, "session_expires_at_utc": datetime.now(timezone.utc).isoformat()}
+
+    @app.get("/api/admin/challenge/availability")
+    async def admin_challenge_availability(_: None = Depends(require_admin)):
+        return {"accepted": True, "enabled": repository.challenge_enabled()}
+
+    @app.post("/api/admin/challenge/availability")
+    async def set_admin_challenge_availability(
+        body: AdminChallengeAvailabilityRequest,
+        request: Request,
+        _: None = Depends(require_admin),
+    ):
+        host = request.client.host if request.client else "unknown"
+        pin_error = verify_admin_pin(host, body.pin, "challenge_availability")
+        if pin_error is not None:
+            return pin_error
+        repository.set_challenge_enabled(body.enabled)
+        action = "challenge_enabled" if body.enabled else "challenge_disabled"
+        repository.log_admin(action, True, None)
+        return {"accepted": True, "enabled": body.enabled}
 
     @app.post("/api/admin/challenge/start")
     async def admin_challenge_start(request: Request, _: None = Depends(require_admin)):
@@ -438,8 +467,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not body.confirm:
             repository.log_admin("challenge_stop", False, "not_confirmed")
             return error_response(400, "STOP_CONFIRMATION_REQUIRED", "Confirmation is required")
+        if body.challenge_id not in app.state.challenges:
+            repository.log_admin("challenge_stop", False, "active_challenge_not_found")
+            return error_response(404, "ACTIVE_CHALLENGE_NOT_FOUND", "Active challenge was not found")
+        app.state.challenges.pop(body.challenge_id)
         repository.log_admin("challenge_stop", True, None)
-        return {"accepted": True, "status": "challenge_stopped"}
+        return {
+            "accepted": True,
+            "status": "challenge_stopped",
+            "challenge_id": body.challenge_id,
+        }
 
     @app.post("/api/admin/logout")
     async def admin_logout(

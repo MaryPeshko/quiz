@@ -5,14 +5,14 @@
 .freeplay-start-button {
   min-width: 280px;
   padding: 22px 34px;
-  font-size: clamp(24px, 3vw, 36px);
+  font-size: clamp(8px, 3vw, 16px);
 }
 
 .freeplay-start-button span {
   display: inline-block;
   margin-right: 14px;
   border-radius: 50%;
-  background: #1d6fa5;
+  background: #ffde59;
   color: white;
   padding: 7px 12px;
 }

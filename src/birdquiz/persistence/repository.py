@@ -18,6 +18,19 @@ class LeaderboardRepository:
         self.csv_path = Path(csv_path)
         self.csv_path.parent.mkdir(parents=True, exist_ok=True)
 
+    def challenge_enabled(self) -> bool:
+        row = self.database.connection.execute(
+            "SELECT value FROM app_settings WHERE key = 'challenge_enabled'"
+        ).fetchone()
+        return row is not None and row["value"] == "1"
+
+    def set_challenge_enabled(self, enabled: bool) -> None:
+        with self.database.connection:
+            self.database.connection.execute(
+                "UPDATE app_settings SET value = ? WHERE key = 'challenge_enabled'",
+                ("1" if enabled else "0",),
+            )
+
     def nickname_used(self, nickname: str) -> bool:
         row = self.database.connection.execute(
             "SELECT 1 FROM challenge_runs WHERE nickname = ? LIMIT 1", (nickname,)

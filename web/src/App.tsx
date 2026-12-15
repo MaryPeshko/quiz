@@ -8,6 +8,7 @@ import './styles/freeplay.css'
 import './styles/leaderboard.css'
 import './styles/result.css'
 import './styles/admin.css'
+import './styles/about-challenge.css'
 import './styles/heron.css'
 import { ASSETS } from './assets'
 import { useArcadeInput } from './hooks/useArcadeInput'
@@ -24,6 +25,7 @@ import { AdminScreen } from './screens/AdminScreen'
 import { LeaderboardScreen } from './screens/LeaderboardScreen'
 import { ResultScreen } from './screens/ResultScreen'
 import { StopConfirmScreen } from './screens/StopConfirmScreen'
+import { AboutChallengeScreen } from './screens/AboutChallengeScreen'
 import type { FreeplayResult, Language, LeaderboardRecord, Question, Result, Screen } from './screens/types'
 
 const API = '/api'
@@ -35,6 +37,13 @@ async function apiPost<T>(path: string, body: unknown): Promise<T> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
+  const data = await response.json()
+  if (!response.ok) throw new Error(data?.error?.code || 'REQUEST_FAILED')
+  return data as T
+}
+
+async function apiGet<T>(path: string): Promise<T> {
+  const response = await fetch(`${API}${path}`)
   const data = await response.json()
   if (!response.ok) throw new Error(data?.error?.code || 'REQUEST_FAILED')
   return data as T
@@ -54,6 +63,9 @@ function App() {
   const [pin, setPin] = useState('')
   const [pinDigit, setPinDigit] = useState(0)
   const [adminIndex, setAdminIndex] = useState(0)
+  const [challengeEnabled, setChallengeEnabled] = useState<boolean | null>(null)
+  const [pinPurpose, setPinPurpose] = useState<'login' | 'availability'>('login')
+  const [availabilityPinTarget, setAvailabilityPinTarget] = useState(false)
   const [challengeId, setChallengeId] = useState<string | null>(null)
   const [freeplayId, setFreeplayId] = useState<string | null>(null)
   const [freeplayQuestion, setFreeplayQuestion] = useState<Question | null>(null)
@@ -73,6 +85,12 @@ function App() {
   const correctStreak = useRef(0)
   const [pinReturnToStop, setPinReturnToStop] = useState(false)
 
+  useEffect(() => {
+    void apiGet<{ challenge_enabled: boolean }>('/config')
+      .then((config) => setChallengeEnabled(config.challenge_enabled))
+      .catch(() => setChallengeEnabled(null))
+  }, [])
+
   // 2) Small synchronization effect: persist language choice.
   useEffect(() => {
     localStorage.setItem('birdquiz-language', language)
@@ -90,6 +108,25 @@ function App() {
   const openLeaderboard = async () => {
     await loadLeaderboard()
     setScreen('leaderboard')
+  }
+
+  const openChallenge = async () => {
+    setStatusMessage('')
+    try {
+      const config = await apiGet<{ challenge_enabled: boolean }>('/config')
+      setChallengeEnabled(config.challenge_enabled)
+      if (config.challenge_enabled) {
+        setScreen('nickname')
+        setNickname('')
+        setNicknameError('')
+      } else {
+        setScreen('about-challenge')
+      }
+    } catch (error) {
+      setChallengeEnabled(null)
+      setStatusMessage(error instanceof Error ? error.message : 'Challenge status unavailable')
+      setScreen('about-challenge')
+    }
   }
 
   const advanceFromChallengeResponse = async (nextQuestion: Question | null) => {
@@ -312,14 +349,34 @@ function App() {
   const submitPin = async (value: string) => {
     setStatusMessage('')
     try {
-      await apiPost('/admin/login', { pin: value })
-      if (pinReturnToStop) {
-        setPinReturnToStop(false)
-        setScreen('stop-confirm')
-      } else {
+      if (pinPurpose === 'availability') {
+        const result = await apiPost<{ accepted: boolean; enabled: boolean }>(
+          '/admin/challenge/availability',
+          { enabled: availabilityPinTarget, pin: value },
+        )
+        setChallengeEnabled(result.enabled)
         setScreen('admin')
-        setAdminIndex(0)
+        setStatusMessage(language === 'de'
+          ? (result.enabled ? 'Challenge aktiviert' : 'Challenge deaktiviert')
+          : (result.enabled ? 'Challenge enabled' : 'Challenge disabled'))
+      } else {
+        await apiPost('/admin/login', { pin: value })
+        if (pinReturnToStop) {
+          setPinReturnToStop(false)
+          setScreen('stop-confirm')
+        } else {
+          setScreen('admin')
+          setAdminIndex(0)
+          try {
+            const availability = await apiGet<{ enabled: boolean }>('/admin/challenge/availability')
+            setChallengeEnabled(availability.enabled)
+          } catch (error) {
+            setChallengeEnabled(null)
+            setStatusMessage(error instanceof Error ? error.message : 'Could not load Challenge status')
+          }
+        }
       }
+      setPinPurpose('login')
       setPin('')
       setPinDigit(0)
     } catch (error) {
@@ -329,34 +386,45 @@ function App() {
     }
   }
 
-  const confirmPinDigit = () => {
-    const next = `${pin}${pinDigit}`
-    setPin(next)
-    if (next.length === 4) void submitPin(next)
+  const beginAvailabilityChange = () => {
+    if (challengeEnabled === null) {
+      setStatusMessage(language === 'de' ? 'Challenge-Status nicht verfügbar' : 'Challenge status unavailable')
+      return
+    }
+    setAvailabilityPinTarget(!challengeEnabled)
+    setPinPurpose('availability')
+    setPin('')
+    setPinDigit(0)
+    setStatusMessage('')
+    setScreen('pin')
+  }
+
+  const logoutAdmin = async () => {
+    try {
+      await apiPost('/admin/logout', {})
+      setStatusMessage('')
+      setScreen('start')
+    } catch (error) {
+      setStatusMessage(error instanceof Error ? error.message : 'Logout failed')
+    }
   }
 
   const adminAction = async () => {
     if (adminIndex === 0) {
-      setScreen('nickname')
-      setNickname('')
-      setNicknameError('')
+      beginAvailabilityChange()
       return
     }
-    if (adminIndex === 1) {
-      if (!challengeId) {
-        setStatusMessage('No active challenge')
-        return
-      }
-      setScreen('stop-confirm')
-      return
-    }
-    await apiPost('/admin/logout', {})
-    setScreen('start')
+    await logoutAdmin()
   }
 
   const stopChallenge = async () => {
+    if (!challengeId) {
+      setStatusMessage(language === 'de' ? 'Keine aktive Challenge' : 'No active challenge')
+      setScreen('start')
+      return
+    }
     try {
-      await apiPost('/admin/challenge/stop', { confirm: true })
+      await apiPost('/admin/challenge/stop', { confirm: true, challenge_id: challengeId })
       setChallengeId(null)
       setQuestion(null)
       setTimerActivatedQuestionId(null)
@@ -368,6 +436,13 @@ function App() {
     }
   }
 
+  const confirmPinDigit = () => {
+    const next = `${pin}${pinDigit}`
+    setPin(next)
+    if (next.length === 4) void submitPin(next)
+  }
+
+
   // 4) Central input router: maps arcade events to screen-specific actions.
   useArcadeInput(
     (input: LogicalInput) => {
@@ -377,9 +452,7 @@ function App() {
           return
         }
         if (input === 'b2') {
-          setScreen('nickname')
-          setNickname('')
-          setNicknameError('')
+          void openChallenge()
           return
         }
         if (input === 'b3') {
@@ -475,9 +548,14 @@ function App() {
       }
 
       if (screen === 'admin') {
-        if (input === 'up') setAdminIndex((i) => (i - 1 + 3) % 3)
-        if (input === 'down') setAdminIndex((i) => (i + 1) % 3)
+        if (input === 'up') setAdminIndex((i) => (i - 1 + 2) % 2)
+        if (input === 'down') setAdminIndex((i) => (i + 1) % 2)
         if (input === 'b1') void adminAction()
+        return
+      }
+
+      if (screen === 'about-challenge') {
+        if (input === 'b1' || input === 'b2') setScreen('start')
         return
       }
 
@@ -539,13 +617,18 @@ function App() {
           heronFrame={heronFrame}
           statusMessage={statusMessage}
           onFreePlay={() => setScreen('freeplay-start')}
-          onChallenge={() => {
-            setScreen('nickname')
-            setNickname('')
-            setNicknameError('')
-          }}
+          onChallenge={() => void openChallenge()}
           onToggleLanguage={toggleLanguage}
           onOpenLeaderboard={() => void openLeaderboard()}
+        />
+      )}
+
+      {screen === 'about-challenge' && (
+        <AboutChallengeScreen
+          language={language}
+          challengeEnabled={challengeEnabled}
+          statusMessage={statusMessage}
+          onBack={() => setScreen('start')}
         />
       )}
 
@@ -601,17 +684,15 @@ function App() {
       {screen === 'admin' && (
         <AdminScreen
           adminIndex={adminIndex}
+          challengeEnabled={challengeEnabled}
+          language={language}
           statusMessage={statusMessage}
           onSelectAction={(index) => {
             setAdminIndex(index)
             if (index === 0) {
-              setScreen('nickname')
-              setNickname('')
-              setNicknameError('')
+              beginAvailabilityChange()
             }
-            if (index === 2) {
-              void apiPost('/admin/logout', {}).then(() => setScreen('start'))
-            }
+            if (index === 1) void logoutAdmin()
           }}
           onConfirm={() => void adminAction()}
         />
