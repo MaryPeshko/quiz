@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import hmac
+import json
+import logging
 import secrets
 import sqlite3
 import time
@@ -8,6 +10,7 @@ import uuid
 from collections import defaultdict
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -61,6 +64,7 @@ STRICT_CSP = (
     "base-uri 'none'"
     )
 MAX_BODY = 64 * 1024
+logger = logging.getLogger("birdquiz.api")
 
 
 def utc_iso() -> str:
@@ -87,6 +91,24 @@ def public_question(question: dict, language: str) -> dict:
     }
 
 
+def load_optional_freeplay_questions(path: str | Path) -> tuple[list[dict] | None, str | None]:
+    try:
+        questions = load_questions(path)
+    except FileNotFoundError:
+        reason = "question file is missing"
+    except json.JSONDecodeError:
+        reason = "question file contains invalid JSON"
+    except (OSError, UnicodeError, QuestionValidationError) as exc:
+        reason = f"question data could not be loaded ({exc})"
+    else:
+        if questions:
+            return questions, None
+        reason = "question file contains no questions"
+
+    logger.warning("Freeplay is unavailable: %s (%s)", reason, path)
+    return None, reason
+
+
 def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> FastAPI:
     settings = settings or load_settings()
     if led is None:
@@ -99,7 +121,9 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
     database = Database(settings.database_path)
     repository = LeaderboardRepository(database, settings.birdquiz_csv_path)
     questions = load_questions("data/challenge_questions.json")
-    freeplay_questions = load_questions("data/freeplay_questions.json")
+    freeplay_questions, freeplay_questions_error = load_optional_freeplay_questions(
+        "data/freeplay_questions.json"
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -117,6 +141,7 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
     app.state.repository = repository
     app.state.questions = questions
     app.state.freeplay_questions = freeplay_questions
+    app.state.freeplay_questions_error = freeplay_questions_error
     app.state.freeplay_session = None
     app.state.challenges = {} # dict[str, Challenge]
     app.state.admin_sessions = {} # dict[str, float]
@@ -189,6 +214,14 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
             return None
         return session
 
+    def freeplay_unavailable_response() -> JSONResponse:
+        reason = app.state.freeplay_questions_error or "question data is unavailable"
+        return error_response(
+            503,
+            "FREEPLAY_UNAVAILABLE",
+            f"Freeplay is unavailable: {reason}. Check data/freeplay_questions.json.",
+        )
+
     def freeplay_result_payload(session: Freeplay) -> dict:
         result = session.result
         if result is None:
@@ -241,6 +274,8 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
 
     @app.post("/api/freeplay/start")
     async def start_freeplay(body: FreeplayStartRequest):
+        if app.state.freeplay_questions is None:
+            return freeplay_unavailable_response()
         # new session
         session = app.state.freeplay_session
         if session is None:
@@ -261,6 +296,8 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
 
     @app.post("/api/freeplay/timer/start")
     async def start_freeplay_audio_timer(body: FreeplayTimerStartRequest):
+        if app.state.freeplay_questions is None:
+            return freeplay_unavailable_response()
         session = get_freeplay(body.freeplay_id)
         if session is None:
             return error_response(404, "FREEPLAY_SESSION_NOT_FOUND", "Freeplay session was not found")
@@ -280,6 +317,8 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
 
     @app.post("/api/freeplay/answer")
     async def submit_freeplay_answer(body: FreeplayAnswerRequest):
+        if app.state.freeplay_questions is None:
+            return freeplay_unavailable_response()
         session = get_freeplay(body.freeplay_id)
         if session is None:
             return error_response(404, "FREEPLAY_SESSION_NOT_FOUND", "Freeplay session was not found")
@@ -301,6 +340,8 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
 
     @app.post("/api/freeplay/no-answer")
     async def submit_freeplay_no_answer(body: FreeplayNoAnswerRequest):
+        if app.state.freeplay_questions is None:
+            return freeplay_unavailable_response()
         session = get_freeplay(body.freeplay_id)
         if session is None:
             return error_response(404, "FREEPLAY_SESSION_NOT_FOUND", "Freeplay session was not found")
@@ -319,6 +360,8 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
 
     @app.post("/api/freeplay/next")
     async def next_freeplay_question(body: FreeplayIdRequest):
+        if app.state.freeplay_questions is None:
+            return freeplay_unavailable_response()
         session = get_freeplay(body.freeplay_id)
         if session is None:
             return error_response(404, "FREEPLAY_SESSION_NOT_FOUND", "Freeplay session was not found")

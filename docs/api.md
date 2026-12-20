@@ -52,6 +52,8 @@ All validation and API failures use:
 | `429` | Local rate limit exceeded |
 | `503` | Service unavailable during startup or persistence failure |
 
+If Freeplay question data is missing, empty, malformed, or invalid, the API still starts and logs a warning. Every `/api/freeplay/*` endpoint responds with `503 FREEPLAY_UNAVAILABLE` and a message directing the operator to `data/freeplay_questions.json`. Challenge endpoints remain available.
+
 ### Security headers
 
 Every response includes:
