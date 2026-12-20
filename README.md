@@ -9,30 +9,9 @@ source .venv/bin/activate
 PYTHONPATH=src python -m uvicorn birdquiz.api.app:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Dev mode run:
-```bash
-APP_ENV=development PYTHONPATH=src python -m uvicorn birdquiz.api.app:app --host 127.0.0.1 --port 8000 --reload
-```
-
-Prod mode run:
-```bash
-APP_ENV=production PYTHONPATH=src python -m uvicorn birdquiz.api.app:app --host 127.0.0.1 --port 8000
-```
-
 Quick check after start:
 
 http://127.0.0.1:8000/api/health
-
-## Run FastAPI and React together
-
-FastAPI and the React kiosk are separate development processes. The React dev server proxies `/api/*` requests to FastAPI on port 8000.
-
-From the project root, start FastAPI in the first terminal:
-
-```bash
-source .venv/bin/activate
-PYTHONPATH=src python -m uvicorn birdquiz.api.app:app --host 127.0.0.1 --port 8000 --reload
-```
 
 From a second terminal, install and start the React app:
 
@@ -63,7 +42,7 @@ The preview server normally listens at `http://127.0.0.1:4173`, but it still use
 
 ### Raspberry Pi / Linux development host
 
-Python 3.14 is required.
+Python 3.14 is required (3.13 for Raspberry Pi OS)
 
 ```sh
 sudo apt update
@@ -118,4 +97,14 @@ If not set:
 
 APP_ENV=production -> strict
 APP_ENV=development -> relaxed
+
+Dev mode run:
+```bash
+APP_ENV=development PYTHONPATH=src python -m uvicorn birdquiz.api.app:app --host 127.0.0.1 --port 8000 --reload
+```
+
+Prod mode run:
+```bash
+APP_ENV=production PYTHONPATH=src python -m uvicorn birdquiz.api.app:app --host 127.0.0.1 --port 8000
+```
 
