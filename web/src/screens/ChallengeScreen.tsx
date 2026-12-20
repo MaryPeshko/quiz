@@ -8,6 +8,7 @@ interface ChallengeScreenProps {
   questionIndex: number
   questionCount: number
   answerIndex: number
+  answerLocked: boolean
   statusMessage: string
   // it's a callback prop and a function
   onStartAudioTimer: (
@@ -21,6 +22,7 @@ export function ChallengeScreen({
   challengeId,
   question,
   answerIndex,
+  answerLocked,
   statusMessage,
   onStartAudioTimer,
   onTimerActivated,
@@ -41,6 +43,10 @@ export function ChallengeScreen({
   }, [question.id, isAudio, limitSeconds])
 
   useEffect(() => {
+    if (answerLocked) setTimerActive(false)
+  }, [answerLocked])
+
+  useEffect(() => {
     if (!timerActive) return
 
     const startedAt = performance.now()
@@ -53,7 +59,7 @@ export function ChallengeScreen({
   }, [timerActive, limitSeconds, question.id])
 
   const handleAudioPlaying = () => {
-    if (!isAudio || !challengeId || timerStartRequested.current) return
+    if (!isAudio || !challengeId || timerStartRequested.current || answerLocked) return
     timerStartRequested.current = true
 
     void onStartAudioTimer(challengeId, question.id)
@@ -70,7 +76,7 @@ export function ChallengeScreen({
   return (
     <section className="screen challenge-screen">
       <div className="question-timer" aria-live="polite">
-        {isAudio && !timerActive
+        {isAudio && !timerActive && !answerLocked
           ? 'Starting audio…'
           : `${remainingSeconds.toFixed(1)} s`}
       </div>
@@ -86,6 +92,7 @@ export function ChallengeScreen({
           <button
             key={answer}
             className={answerIndex === index ? 'selected' : ''}
+            disabled={answerLocked}
             onClick={() => onSubmitAnswer(index)}
           ><span>B{index + 1}</span>{answer}</button>
         ))}

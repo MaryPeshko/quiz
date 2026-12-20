@@ -40,6 +40,16 @@ Stop the API with `make stop`; stop the Vite process separately with Ctrl+C.
 
 ## Prerequisites
 
+### Production database directory
+
+Production stores its SQLite database in `/var/lib/birdquiz`. Before the first
+`make prod`, create this directory and assign it to the account that runs the
+API (here, the current user):
+
+```sh
+sudo install -d -o "$USER" -g "$(id -gn)" -m 0750 /var/lib/birdquiz
+```
+
 ### Challenge tournament
 
 - **Set the PIN:** Set `BIRDQUIZ_ADMIN_PIN=1234` in `/etc/birdquiz/env` (production) or `etc/birdquiz/env` (development). Restrict the file with `chmod 600`; restart the API after changing it. Never commit the file.

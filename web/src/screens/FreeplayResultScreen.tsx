@@ -16,6 +16,7 @@ export function FreeplayResultScreen({
   onBackToStart,
 }: FreeplayResultScreenProps) {
   const isGerman = language === 'de'
+
   return (
     <section className="screen freeplay-result-screen">
       <p className="freeplay-result-status">

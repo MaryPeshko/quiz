@@ -7,6 +7,7 @@ interface FreeplayScreenProps {
   question: Question
   questionKey: number
   answerIndex: number
+  answerLocked: boolean
   statusMessage: string
   onStartAudioTimer: (questionId: string) => Promise<void>
   onSubmitAnswer: (selectedIndex: number) => void
@@ -18,6 +19,7 @@ export function FreeplayScreen({
   question,
   questionKey,
   answerIndex,
+  answerLocked,
   statusMessage,
   onStartAudioTimer,
   onSubmitAnswer,
@@ -46,6 +48,10 @@ export function FreeplayScreen({
   }, [questionKey, isAudio, limitMs])
 
   useEffect(() => {
+    if (answerLocked) setTimerActive(false)
+  }, [answerLocked])
+
+  useEffect(() => {
     if (!timerActive) return
 
     const startedAt = performance.now()
@@ -66,7 +72,7 @@ export function FreeplayScreen({
   }, [timerActive, limitMs, questionKey])
 
   const handleAudioPlaying = () => {
-    if (!isAudio || timerStartRequested.current) return
+    if (!isAudio || timerStartRequested.current || answerLocked) return
     timerStartRequested.current = true
     setAudioError('')
     void onStartAudioTimer(question.id)
@@ -77,17 +83,10 @@ export function FreeplayScreen({
       })
   }
 
-  const replayAudio = () => {
-    const audio = audioRef.current
-    if (!audio) return
-    audio.currentTime = 0
-    void audio.play().catch(() => setAudioError('Audio playback failed'))
-  }
-
   return (
     <section className="screen challenge-screen freeplay-screen">
       <div className="question-timer" aria-live="polite">
-        {isAudio && !timerActive
+        {isAudio && !timerActive && !answerLocked
           ? (language === 'de' ? 'Audio startet…' : 'Starting audio…')
           : `${(remainingMs / 1000).toFixed(1)} s`}
       </div>
@@ -101,9 +100,6 @@ export function FreeplayScreen({
             src={question.media.src ? `/${question.media.src}` : ASSETS.audio.attract}
             onPlaying={handleAudioPlaying}
           />
-          <button type="button" className="freeplay-replay" onClick={replayAudio}>
-            {language === 'de' ? 'Ton wiederholen' : 'Replay sound'}
-          </button>
         </>
       )}
       <div className="answer-grid">
@@ -112,6 +108,7 @@ export function FreeplayScreen({
             key={`${question.id}-${index}`}
             className={answerIndex === index ? 'selected' : ''}
             onClick={() => onSubmitAnswer(index)}
+            disabled={answerLocked}
           ><span>B{index + 1}</span>{answer}</button>
         ))}
       </div>

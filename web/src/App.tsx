@@ -156,7 +156,7 @@ function App() {
         selected_index: selectedIndex,
       })
       setStatusMessage(data.is_correct ? (language === 'de' ? 'Richtig!' : 'Correct!') : (language === 'de' ? 'Falsch' : 'Wrong'))
-      await new Promise((resolve) => window.setTimeout(resolve, 1200))
+      await new Promise((resolve) => window.setTimeout(resolve, 4000))
       await advanceFromChallengeResponse(data.next_question)
     } catch (error) {
       setAnswerLocked(false)
@@ -179,7 +179,7 @@ function App() {
         challenge_id: challengeId,
         question_id: question.id,
       })
-      await new Promise((resolve) => window.setTimeout(resolve, 1200))
+      await new Promise((resolve) => window.setTimeout(resolve, 4000))
       await advanceFromChallengeResponse(data.next_question)
     } catch (error) {
       setAnswerLocked(false)
@@ -230,13 +230,20 @@ function App() {
   const submitFreeplayAnswer = async (selectedIndex: number) => {
     if (!freeplayId || !freeplayQuestion || answerLocked) return
     setAnswerLocked(true)
+    setStatusMessage('')
     try {
       const data = await apiPost<FreeplayResult & { accepted: boolean }>('/freeplay/answer', {
         freeplay_id: freeplayId,
         question_id: freeplayQuestion.id,
         selected_index: selectedIndex,
       })
+      setStatusMessage(data.is_correct
+        ? (language === 'de' ? 'Richtig!' : 'Correct!')
+        : (language === 'de' ? 'Falsch' : 'Wrong'))
+      await new Promise((resolve) => window.setTimeout(resolve, 4000))
       setFreeplayResult(data)
+      setStatusMessage('')
+      setAnswerLocked(false)
       setScreen('freeplay-result')
     } catch (error) {
       setAnswerLocked(false)
@@ -247,12 +254,16 @@ function App() {
   const submitFreeplayNoAnswer = async () => {
     if (!freeplayId || !freeplayQuestion || answerLocked) return
     setAnswerLocked(true)
+    setStatusMessage(language === 'de' ? 'Keine Antwort' : 'No answer')
     try {
       const data = await apiPost<FreeplayResult & { accepted: boolean }>('/freeplay/no-answer', {
         freeplay_id: freeplayId,
         question_id: freeplayQuestion.id,
       })
+      await new Promise((resolve) => window.setTimeout(resolve, 4000))
       setFreeplayResult(data)
+      setStatusMessage('')
+      setAnswerLocked(false)
       setScreen('freeplay-result')
     } catch (error) {
       setAnswerLocked(false)
@@ -687,6 +698,7 @@ function App() {
           questionIndex={questionIndex}
           questionCount={questionCount}
           answerIndex={answerIndex}
+          answerLocked={answerLocked}
           statusMessage={statusMessage}
           onStartAudioTimer={async (challengeId, questionId) => {
             await apiPost('/challenges/timer/start', {
@@ -712,6 +724,7 @@ function App() {
           question={freeplayQuestion}
           questionKey={freeplayQuestionKey}
           answerIndex={answerIndex}
+          answerLocked={answerLocked}
           statusMessage={statusMessage}
           onStartAudioTimer={async (questionId) => {
             if (!freeplayId) throw new Error('FREEPLAY_SESSION_NOT_FOUND')
