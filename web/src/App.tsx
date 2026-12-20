@@ -142,6 +142,7 @@ function App() {
 
   const submitAnswer = async (selectedIndex: number) => {
     if (!challengeId || !question || answerLocked) return
+    if (question.media?.type === 'audio' && timerActivatedQuestionId !== question.id) return
     setAnswerLocked(true)
     setStatusMessage('')
     try {
@@ -167,6 +168,7 @@ function App() {
   // It is an async event handler
   const submitNoAnswer = async () => {
     if (!challengeId || !question || answerLocked) return
+    if (question.media?.type === 'audio' && timerActivatedQuestionId !== question.id) return
     setAnswerLocked(true)
     setStatusMessage(language === 'de' ? 'Keine Antwort' : 'No answer')
 
@@ -218,6 +220,7 @@ function App() {
       }
       setFreeplayQuestion(data.question)
       setFreeplayQuestionKey((key) => key + 1)
+      setTimerActivatedQuestionId(null)
       setFreeplayResult(null)
       setAnswerIndex(0)
       setAnswerLocked(false)
@@ -229,6 +232,7 @@ function App() {
 
   const submitFreeplayAnswer = async (selectedIndex: number) => {
     if (!freeplayId || !freeplayQuestion || answerLocked) return
+    if (freeplayQuestion.media?.type === 'audio' && timerActivatedQuestionId !== freeplayQuestion.id) return
     setAnswerLocked(true)
     setStatusMessage('')
     try {
@@ -253,6 +257,7 @@ function App() {
 
   const submitFreeplayNoAnswer = async () => {
     if (!freeplayId || !freeplayQuestion || answerLocked) return
+    if (freeplayQuestion.media?.type === 'audio' && timerActivatedQuestionId !== freeplayQuestion.id) return
     setAnswerLocked(true)
     setStatusMessage(language === 'de' ? 'Keine Antwort' : 'No answer')
     try {
@@ -279,6 +284,7 @@ function App() {
       })
       setFreeplayQuestion(data.question)
       setFreeplayQuestionKey((key) => key + 1)
+      setTimerActivatedQuestionId(null)
       setFreeplayResult(null)
       setAnswerIndex(0)
       setAnswerLocked(false)
@@ -707,6 +713,7 @@ function App() {
             })
           }}
           onTimerActivated={(questionId) => setTimerActivatedQuestionId(questionId)}
+          onAudioUnavailable={() => setScreen('start')}
           onSubmitAnswer={(selectedIndex) => void submitAnswer(selectedIndex)}
         />
       )}
@@ -733,6 +740,8 @@ function App() {
               question_id: questionId,
             })
           }}
+          onTimerActivated={(questionId) => setTimerActivatedQuestionId(questionId)}
+          onAudioUnavailable={() => setScreen('start')}
           onSubmitAnswer={(selectedIndex) => void submitFreeplayAnswer(selectedIndex)}
           onTimeUp={() => void submitFreeplayNoAnswer()}
         />

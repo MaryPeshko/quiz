@@ -15,6 +15,7 @@ interface ChallengeScreenProps {
     challengeId: string, questionId: string
   ) => Promise<void>
   onTimerActivated: (questionId: string) => void
+  onAudioUnavailable: () => void
   onSubmitAnswer: (selectedIndex: number) => void
 }
 
@@ -26,6 +27,7 @@ export function ChallengeScreen({
   statusMessage,
   onStartAudioTimer,
   onTimerActivated,
+  onAudioUnavailable,
   onSubmitAnswer,
 }: ChallengeScreenProps) {
   const isAudio = question.media?.type === 'audio'
@@ -34,17 +36,37 @@ export function ChallengeScreen({
   const [remainingSeconds, setRemainingSeconds] = useState(limitSeconds)
   // Prevent duplicate timer-start API requests for the same audio question.
   const timerStartRequested = useRef(false)
+  const onTimerActivatedRef = useRef(onTimerActivated)
+  const onAudioUnavailableRef = useRef(onAudioUnavailable)
+
+  useEffect(() => {
+    onTimerActivatedRef.current = onTimerActivated
+  }, [onTimerActivated])
+
+  useEffect(() => {
+    onAudioUnavailableRef.current = onAudioUnavailable
+  }, [onAudioUnavailable])
 
   useEffect(() => {
     timerStartRequested.current = false
     setRemainingSeconds(limitSeconds)
     setTimerActive(!isAudio)
-    if (!isAudio) onTimerActivated(question.id)
+    if (!isAudio) onTimerActivatedRef.current(question.id)
   }, [question.id, isAudio, limitSeconds])
 
   useEffect(() => {
     if (answerLocked) setTimerActive(false)
   }, [answerLocked])
+
+  useEffect(() => {
+    if (!isAudio || timerActive || answerLocked) return
+
+    const timeout = window.setTimeout(() => {
+      onAudioUnavailableRef.current()
+    }, 5_000)
+
+    return () => window.clearTimeout(timeout)
+  }, [isAudio, timerActive, answerLocked, question.id])
 
   useEffect(() => {
     if (!timerActive) return
@@ -66,7 +88,7 @@ export function ChallengeScreen({
       .then(() => {
         setRemainingSeconds(limitSeconds)
         setTimerActive(true)
-        onTimerActivated(question.id)
+        onTimerActivatedRef.current(question.id)
       })
       .catch(() => {
         timerStartRequested.current = false
@@ -92,7 +114,7 @@ export function ChallengeScreen({
           <button
             key={answer}
             className={answerIndex === index ? 'selected' : ''}
-            disabled={answerLocked}
+            disabled={answerLocked || (isAudio && !timerActive)}
             onClick={() => onSubmitAnswer(index)}
           ><span>B{index + 1}</span>{answer}</button>
         ))}
