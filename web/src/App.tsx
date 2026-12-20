@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import './styles/base.css'
 import './styles/shared-controls.css'
 import './styles/start.css'
@@ -78,11 +78,9 @@ function App() {
   const [result, setResult] = useState<Result | null>(null)
   const [leaderboard, setLeaderboard] = useState<LeaderboardRecord[]>([])
   const [statusMessage, setStatusMessage] = useState('')
-  const [ledState, setLedState] = useState<'idle' | 'correct' | 'wrong' | 'rainbow'>('idle')
   const [heronFrame, setHeronFrame] = useState(0)
   const [answerLocked, setAnswerLocked] = useState(false)
   const [timerActivatedQuestionId, setTimerActivatedQuestionId] = useState<string | null>(null)
-  const correctStreak = useRef(0)
   const [pinReturnToStop, setPinReturnToStop] = useState(false)
 
   useEffect(() => {
@@ -130,7 +128,6 @@ function App() {
   }
 
   const advanceFromChallengeResponse = async (nextQuestion: Question | null) => {
-    setLedState('idle')
     if (nextQuestion) {
       setQuestion(nextQuestion)
       setQuestionIndex((current) => current + 1)
@@ -158,19 +155,11 @@ function App() {
         question_id: question.id,
         selected_index: selectedIndex,
       })
-      if (data.is_correct) {
-        correctStreak.current += 1
-        setLedState(correctStreak.current >= 3 ? 'rainbow' : 'correct')
-      } else {
-        correctStreak.current = 0
-        setLedState('wrong')
-      }
       setStatusMessage(data.is_correct ? (language === 'de' ? 'Richtig!' : 'Correct!') : (language === 'de' ? 'Falsch' : 'Wrong'))
       await new Promise((resolve) => window.setTimeout(resolve, 1200))
       await advanceFromChallengeResponse(data.next_question)
     } catch (error) {
       setAnswerLocked(false)
-      setLedState('wrong')
       setStatusMessage(error instanceof Error ? error.message : 'Answer failed')
     }
   }
@@ -179,8 +168,6 @@ function App() {
   const submitNoAnswer = async () => {
     if (!challengeId || !question || answerLocked) return
     setAnswerLocked(true)
-    setLedState('wrong')
-    correctStreak.current = 0
     setStatusMessage(language === 'de' ? 'Keine Antwort' : 'No answer')
 
     try {
@@ -250,7 +237,6 @@ function App() {
         selected_index: selectedIndex,
       })
       setFreeplayResult(data)
-      setLedState(data.is_correct ? 'correct' : 'wrong')
       setScreen('freeplay-result')
     } catch (error) {
       setAnswerLocked(false)
@@ -267,7 +253,6 @@ function App() {
         question_id: freeplayQuestion.id,
       })
       setFreeplayResult(data)
-      setLedState('wrong')
       setScreen('freeplay-result')
     } catch (error) {
       setAnswerLocked(false)
@@ -287,7 +272,6 @@ function App() {
       setAnswerIndex(0)
       setAnswerLocked(false)
       setStatusMessage('')
-      setLedState('idle')
       setScreen('freeplay')
     } catch (error) {
       setStatusMessage(error instanceof Error ? error.message : 'Could not load next question')
@@ -590,9 +574,7 @@ function App() {
   useEffect(() => {
     if (screen === 'start') {
       setStatusMessage('')
-      setLedState('idle')
       setTimerActivatedQuestionId(null)
-      correctStreak.current = 0
     }
   }, [screen])
 
@@ -610,7 +592,7 @@ function App() {
 
   // 5) Render tree: declarative screen selection based on current state.
   return (
-    <main className={`kiosk led-${ledState}`}>
+    <main className="kiosk">
       {screen === 'start' && (
         <StartScreen
           language={language}

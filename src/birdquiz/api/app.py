@@ -28,6 +28,8 @@ from ..domain.questions import QuestionValidationError, load_questions
 from ..domain.scoring import AUDIO_LIMIT_MS, validate_nickname
 from ..persistence.database import Database
 from ..persistence.repository import LeaderboardRepository
+from ..hardware.ports import LEDPort
+from ..hardware.simulator import SimulatorLEDAdapter
 from .models import (
     AdminChallengeAvailabilityRequest,
     AdminLoginRequest,
@@ -85,8 +87,15 @@ def public_question(question: dict, language: str) -> dict:
     }
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> FastAPI:
     settings = settings or load_settings()
+    if led is None:
+        if settings.app_env == "production":
+            from ..hardware.led import Pi5NeoLEDAdapter
+
+            led = Pi5NeoLEDAdapter()
+        else:
+            led = SimulatorLEDAdapter()
     database = Database(settings.database_path)
     repository = LeaderboardRepository(database, settings.birdquiz_csv_path)
     questions = load_questions("data/challenge_questions.json")
@@ -94,11 +103,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        yield
-        database.close()
+        try:
+            app.state.led.start()
+            yield
+        finally:
+            app.state.led.close()
+            database.close()
 
     app = FastAPI(title="Bird Quiz Local API", lifespan=lifespan)
     app.state.settings = settings
+    app.state.led = led
     app.state.database = database
     app.state.repository = repository
     app.state.questions = questions
@@ -279,6 +293,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return error_response(409, "QUESTION_TIMER_NOT_STARTED", str(exc))
         except QuestionTimeExpired as exc:
             return error_response(409, "QUESTION_TIME_EXPIRED", str(exc))
+        if result.is_correct:
+            app.state.led.correct()
+        else:
+            app.state.led.wrong()
         return {"accepted": True, **freeplay_result_payload(session)}
 
     @app.post("/api/freeplay/no-answer")
@@ -296,6 +314,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return error_response(409, "QUESTION_TIMER_NOT_STARTED", str(exc))
         except QuestionTimeNotExpired as exc:
             return error_response(409, "QUESTION_TIME_NOT_EXPIRED", str(exc))
+        app.state.led.wrong()
         return {"accepted": True, **freeplay_result_payload(session)}
 
     @app.post("/api/freeplay/next")
@@ -354,6 +373,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except (ValueError, RuntimeError) as exc:
             code = "QUESTION_NOT_ACTIVE" if "question_id" in str(exc) else "ANSWER_OUT_OF_RANGE"
             return error_response(400, code, str(exc))
+        if record.is_correct:
+            if challenge.streak >= 3:
+                app.state.led.rainbow()
+            else:
+                app.state.led.correct()
+        else:
+            app.state.led.wrong()
         next_question = None
         if not challenge.finished():
             challenge.start_current_question()
@@ -378,6 +404,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return error_response(400, "QUESTION_NOT_ACTIVE", str(exc))
         except RuntimeError as exc:
             return error_response(409, "QUESTION_TIMER_NOT_STARTED", str(exc))
+
+        app.state.led.wrong()
 
         next_question = None
         if not challenge.finished():
@@ -407,6 +435,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return error_response(409, "NICKNAME_ALREADY_USED", str(exc))
         placement = repository.placement(run_id)
         app.state.challenges.pop(body.challenge_id, None)
+        if 1 <= placement <= 10:
+            app.state.led.rainbow()
         return {
             "accepted": True,
             "run_id": run_id,

@@ -2,36 +2,41 @@
 
 ## Run
 
-```bash
-source .venv/bin/activate
-# Start FastAPI via Python module
-# Default mode is development
-PYTHONPATH=src python -m uvicorn birdquiz.api.app:app --host 127.0.0.1 --port 8000 --reload
-```
+### Development mode
 
-Quick check after start:
-
-http://127.0.0.1:8000/api/health
-
-From a second terminal, install and start the React app:
+Development mode uses the simulator LED adapter. Start both the FastAPI backend
+and Vite development server with:
 
 ```bash
-cd web
-npm install
-npm run dev
+make -j2 dev
 ```
 
-Open the kiosk at `http://127.0.0.1:5173`. FastAPI remains available at `http://127.0.0.1:8000`, and its API documentation is at `http://127.0.0.1:8000/docs`.
+Open the kiosk at `http://127.0.0.1:5173`. FastAPI is available at
+`http://127.0.0.1:8000`, and its API documentation is at
+`http://127.0.0.1:8000/docs`.
 
-For a production-style frontend build:
+### Production mode
+
+Production mode selects the Raspberry Pi LED adapter (`pi5neo`). It builds the
+frontend and serves the build with Vite's preview server, while starting the API
+with `APP_ENV=production`:
 
 ```bash
-cd web
-npm run build
-npm run preview
+make prod
 ```
 
-The preview server normally listens at `http://127.0.0.1:4173`, but it still uses the `/api` proxy only if the Vite preview configuration includes one. For this project, run React through `npm run dev` while developing so `/api/*` reaches FastAPI.
+The production-style kiosk is at `http://127.0.0.1:4173`; FastAPI remains at
+`http://127.0.0.1:8000`. Vite preview proxies `/api/*` to the local API. The
+physical Pi LED adapter is enabled only in production mode; development uses
+the simulator adapter.
+
+To check API readiness after either mode starts:
+
+```bash
+make health
+```
+
+Stop the API with `make stop`; stop the Vite process separately with Ctrl+C.
 
 ## Prerequisites
 
@@ -59,7 +64,13 @@ source .venv/bin/activate
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-Additional system packages may be required for the selected Pi LED and audio hardware adapters, and will be documented when those adapters are implemented.
+The production LED adapter uses `pi5neo` over SPI (`/dev/spidev0.0`) for 50 LEDs. Enable SPI and grant the service account access to the SPI device before running `make prod`. The strip is initialized to steady yellow and cleared during service shutdown. Correct/wrong feedback lasts 4 seconds; rainbow chase lasts 5 seconds and then returns to yellow. Rainbow chase steps every 50 ms.
+
+Current driver color tuples are yellow `(100, 255, 0)`, red `(0, 255, 0)`, and green `(255, 0, 0)`, with GRB channel order. Verify the physical colors on the actual strip before production use; the tuples follow the tested setup as specified and may not correspond to their labels on every strip.
+
+Development uses the simulator LED adapter, which tracks LED state in memory and
+does not control physical LEDs. The Pi adapter is selected when `APP_ENV=production`;
+it uses `pi5neo` to drive the physical strip over SPI in the backend process.
 
 ### Arcade input
 

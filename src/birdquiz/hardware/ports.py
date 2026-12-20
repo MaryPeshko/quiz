@@ -1,27 +1,16 @@
+## LED abstraction
 from __future__ import annotations
 
-from enum import Enum
 from typing import Protocol
 
 
-class InputEvent(str, Enum):
-    MENU = "menu"
-    B1 = "b1"
-    B2 = "b2"
-    B3 = "b3"
-    B4 = "b4"
-    UP = "up"
-    DOWN = "down"
-    LEFT = "left"
-    RIGHT = "right"
-
-
-class InputPort(Protocol):
-    def read_event(self) -> InputEvent | None:
+# LEDPort is a Protocol: it describes the methods an LED adapter must provide, 
+# rather than implementing them.
+class LEDPort(Protocol):
+    def start(self) -> None:
+        """Initialize the adapter and show its idle state."""
         ...
 
-
-class LEDPort(Protocol):
     def correct(self) -> None:
         ...
 
@@ -34,10 +23,8 @@ class LEDPort(Protocol):
     def idle(self) -> None:
         ...
 
-
-class AudioPort(Protocol):
-    def play(self, source: str, volume: float = 0.25) -> None:
+    def close(self) -> None:
+        """Release any adapter resources."""
         ...
 
-    def stop(self) -> None:
-        ...
+

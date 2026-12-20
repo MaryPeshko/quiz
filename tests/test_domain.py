@@ -11,7 +11,6 @@ from birdquiz.domain.freeplay import (
 )
 from birdquiz.domain.questions import QuestionValidationError, load_questions
 from birdquiz.domain.scoring import AUDIO_LIMIT_MS, IMAGE_LIMIT_MS, score_answer, validate_nickname
-from birdquiz.domain.streak import rainbow_after_streak
 
 
 QUESTIONS = load_questions("data/challenge_questions.json")
@@ -58,11 +57,6 @@ def test_valid_nicknames(nickname):
 @pytest.mark.parametrize("nickname", ["ab", "abcdefg", "ABC", "p3ter", " peter"])
 def test_invalid_nicknames(nickname):
     assert not validate_nickname(nickname)
-
-
-def test_streak_rainbow_trigger():
-    assert not rainbow_after_streak(2)
-    assert rainbow_after_streak(3)
 
 
 def test_challenge_timer_and_run_payload():

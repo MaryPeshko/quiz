@@ -22,7 +22,7 @@ I need to build a web application that I'm going to run on a Raspberry Pi 5 in t
 - The production input adapter and the keyboard simulator adapter must emit the same logical input events derived from keyboard keys.
 - No direct GPIO implementation is required for the arcade encoder buttons because they use USB HID. GPIO may still be used by a separate future LED or hardware implementation; it is not used for encoder button input.
 - LEDs and audio use hardware abstractions with Raspberry Pi and simulator implementations. The domain and FastAPI code must not depend directly on GPIO, audio drivers, or hardware libraries.
-- LED behavior remains: green = correct answer, red = wrong answer, rainbow chase (R, G, B in sequence) = 3 correct in a row or a TOP-10 entry.
+- LED behavior remains: steady = yellow collor (`100, 255, 0`), green = correct answer, red = wrong answer, rainbow chase (R, G, B in sequence) in the end of the quiz if a player is in a TOP-10 entry AND in case of a streak - 3 correct answer in a row.
 
 ## PHASE 2 LOCAL RUNTIME
 
