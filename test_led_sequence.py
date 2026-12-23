@@ -32,13 +32,13 @@ def main() -> None:
     try:
         for _ in range(4):
             show_for(driver, IDLE_YELLOW, 5.0)
-            show_for(driver, OFF, 0.5)
+#            show_for(driver, OFF, 0.5)
             show_for(driver, WRONG_RED, 3.5)
-            show_for(driver, OFF, 0.5)
+ #           show_for(driver, OFF, 0.5)
             show_for(driver, IDLE_YELLOW, 5.0)
-            show_for(driver, OFF, 0.5)
+  #          show_for(driver, OFF, 0.5)
             show_for(driver, CORRECT_GREEN, 3.5)
-            show_for(driver, OFF, 0.5)
+   #         show_for(driver, OFF, 0.5)
     except KeyboardInterrupt:
         print("LED sequence interrupted.")
     finally:
