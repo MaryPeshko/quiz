@@ -8,12 +8,21 @@ from dataclasses import dataclass
 
 from pi5neo import EPixelType, Pi5Neo
 
+MAX_BRIGHTNESS = 40
+
+
+def scale_color(color: tuple[int, int, int], max_channel: int = MAX_BRIGHTNESS) -> tuple[int, int, int]:
+    peak = max(color)
+    if peak <= max_channel or peak == 0:
+        return color
+    ratio = max_channel / peak
+    return tuple(round(channel * ratio) for channel in color)  # type: ignore[return-value] 
 
 Color = tuple[int, int, int]
 
-IDLE_YELLOW: Color = (100, 255, 0)
-WRONG_RED: Color = (0, 255, 0)
-CORRECT_GREEN: Color = (255, 0, 0)
+IDLE_YELLOW: Color = scale_color((100, 255, 0))   # -> (16, 40, 0)
+WRONG_RED: Color = scale_color((0, 255, 0))       # -> (0, 40, 0)
+CORRECT_GREEN: Color = scale_color((255, 0, 0))   # -> (40, 0, 0)
 
 
 @dataclass(frozen=True)
@@ -32,6 +41,7 @@ class Pi5NeoLEDAdapter:
     WRONG_DURATION_S = 4.0
     RAINBOW_DURATION_S = 5.0
     RAINBOW_STEP_S = 0.05
+
 
     def __init__(self, driver: object | None = None) -> None:
         self._driver = driver

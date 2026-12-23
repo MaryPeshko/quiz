@@ -3,6 +3,7 @@
 help:
 	@echo 'Development:  make -j2 dev  (simulator LED adapter, Vite dev server)'
 	@echo 'Production:   make prod     (Pi LED adapter, build + Vite preview server)'
+	@echo 'Development:  make api      (Run api server in dev mode)'
 	@echo '              make health   (check the API health endpoint)'
 
 dev: api web
