@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ASSETS } from '../assets'
-import type { Language, Question } from './types'
+import type { AudioFailureReason, Language, Question } from './types'
 
 interface FreeplayScreenProps {
   language: Language
@@ -11,7 +10,7 @@ interface FreeplayScreenProps {
   statusMessage: string
   onStartAudioTimer: (questionId: string) => Promise<void>
   onTimerActivated: (questionId: string) => void
-  onAudioUnavailable: () => void
+  onAudioUnavailable: (questionId: string, reason: AudioFailureReason) => Promise<void>
   onSubmitAnswer: (selectedIndex: number) => void
   onTimeUp: () => void
 }
@@ -34,6 +33,8 @@ export function FreeplayScreen({
   const [timerActive, setTimerActive] = useState(!isAudio)
   const [remainingMs, setRemainingMs] = useState(limitMs)
   const [audioError, setAudioError] = useState('')
+  const failureReported = useRef(false)
+  const failureReason = useRef<AudioFailureReason>('load_error')
   const audioRef = useRef<HTMLAudioElement>(null)
   const timerStartRequested = useRef(false)
   const timeoutSubmitted = useRef(false)
@@ -51,24 +52,47 @@ export function FreeplayScreen({
   useEffect(() => {
     timerStartRequested.current = false
     timeoutSubmitted.current = false
+    failureReported.current = false
     setAudioError('')
     setRemainingMs(limitMs)
     setTimerActive(!isAudio)
   }, [questionKey, isAudio, limitMs])
+
+  const reportAudioFailure = (reason: AudioFailureReason) => {
+    if (failureReported.current) return
+    failureReported.current = true
+    failureReason.current = reason
+    setTimerActive(false)
+    setAudioError(language === 'de'
+      ? 'Audio nicht verfügbar. Zurück zum Start…'
+      : 'Audio unavailable. Returning to Start…')
+  }
+
+  useEffect(() => {
+    if (isAudio && !question.media?.src) reportAudioFailure('missing_source')
+  }, [isAudio, question.id, question.media?.src])
+
+  useEffect(() => {
+    if (!audioError) return
+    const timeout = window.setTimeout(() => {
+      void onAudioUnavailableRef.current(question.id, failureReason.current)
+    }, 2_000)
+    return () => window.clearTimeout(timeout)
+  }, [audioError, question.id])
 
   useEffect(() => {
     if (answerLocked) setTimerActive(false)
   }, [answerLocked])
 
   useEffect(() => {
-    if (!isAudio || timerActive || answerLocked) return
+    if (!isAudio || timerActive || answerLocked || audioError) return
 
     const timeout = window.setTimeout(() => {
-      onAudioUnavailableRef.current()
+      reportAudioFailure('playback_timeout')
     }, 5_000)
 
     return () => window.clearTimeout(timeout)
-  }, [isAudio, timerActive, answerLocked, questionKey])
+  }, [isAudio, timerActive, answerLocked, questionKey, audioError])
 
   useEffect(() => {
     if (!timerActive) return
@@ -91,7 +115,7 @@ export function FreeplayScreen({
   }, [timerActive, limitMs, questionKey])
 
   const handleAudioPlaying = () => {
-    if (!isAudio || timerStartRequested.current || answerLocked) return
+    if (!isAudio || timerStartRequested.current || answerLocked || audioError) return
     timerStartRequested.current = true
     setAudioError('')
     void onStartAudioTimer(question.id)
@@ -101,7 +125,7 @@ export function FreeplayScreen({
       })
       .catch(() => {
         timerStartRequested.current = false
-        setAudioError('Audio timer could not start')
+        reportAudioFailure('timer_start_failed')
       })
   }
 
@@ -114,13 +138,14 @@ export function FreeplayScreen({
       </div>
       <h2>{question.prompt}</h2>
       {question.image && <img className="answer-image" src={`/${question.image}`} alt="Bird" />}
-      {question.media && (
+      {isAudio && question.media?.src && (
         <>
           <audio
             ref={audioRef}
             autoPlay
-            src={question.media.src ? `/${question.media.src}` : ASSETS.audio.attract}
+            src={`/${question.media.src}`}
             onPlaying={handleAudioPlaying}
+            onError={() => reportAudioFailure('load_error')}
           />
         </>
       )}
@@ -130,7 +155,7 @@ export function FreeplayScreen({
             key={`${question.id}-${index}`}
             className={answerIndex === index ? 'selected' : ''}
             onClick={() => onSubmitAnswer(index)}
-            disabled={answerLocked || (isAudio && !timerActive)}
+            disabled={answerLocked || !!audioError || (isAudio && !timerActive)}
           ><span>B{index + 1}</span>{answer}</button>
         ))}
       </div>

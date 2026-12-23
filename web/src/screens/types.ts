@@ -1,5 +1,11 @@
 export type Language = 'en' | 'de'
 
+export type AudioFailureReason =
+  | 'missing_source'
+  | 'load_error'
+  | 'playback_timeout'
+  | 'timer_start_failed'
+
 export type Screen =
   | 'start'
   | 'about-challenge'
@@ -19,7 +25,7 @@ export type Question = {
   id: string
   position: number
   difficulty: string
-  media: { type: string; format: string; src: string; replayable: boolean } | null
+  media: { type: string; format: string; src?: string | null; replayable: boolean } | null
   image: string | null
   prompt: string
   answers: string[]

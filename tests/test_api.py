@@ -1,3 +1,4 @@
+import importlib
 import secrets
 import os
 
@@ -42,6 +43,27 @@ def test_health_config_and_leaderboard(tmp_path):
         leaderboard = client.get("/api/leaderboard/local")
         assert leaderboard.status_code == 200
         assert leaderboard.json()["records"] == []
+
+
+def test_question_audio_failure_is_written_to_persistent_log(tmp_path, monkeypatch):
+    api_module = importlib.import_module("birdquiz.api.app")
+    log_path = tmp_path / "logs" / "birdquiz.log"
+    monkeypatch.setattr(api_module, "AUDIO_ERROR_LOG_PATH", log_path)
+    app = isolated_app(tmp_path)
+
+    with TestClient(app) as client:
+        response = client.post("/api/client-errors/audio", json={
+            "screen": "challenge",
+            "question_id": "challenge-004",
+            "session_id": "missing-session",
+            "reason": "load_error",
+        })
+
+    assert response.status_code == 200
+    assert response.json()["accepted"] is True
+    log_entry = log_path.read_text(encoding="utf-8")
+    assert "ERROR audio_unavailable screen=challenge" in log_entry
+    assert "question_id=challenge-004 reason=load_error" in log_entry
 
 
 def test_unknown_field_and_nickname_validation(tmp_path):

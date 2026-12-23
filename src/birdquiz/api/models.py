@@ -63,6 +63,18 @@ class FreeplayTimerStartRequest(StrictModel):
     question_id: str
 
 
+class AudioPlaybackErrorRequest(StrictModel):
+    screen: Literal["challenge", "freeplay"]
+    question_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    session_id: str | None = Field(default=None, max_length=128)
+    reason: Literal[
+        "missing_source",
+        "load_error",
+        "playback_timeout",
+        "timer_start_failed",
+    ]
+
+
 class FreeplayAnswerRequest(StrictModel):
     freeplay_id: str
     question_id: str

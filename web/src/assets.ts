@@ -10,7 +10,10 @@ export const ASSETS = {
     ],
   },
   audio: {
-    attract:
-      '/assets/audio/63268__falconbeard__nightingale1.mp3',
+    startPlaylist: [
+      '/assets/audio/Blackbird.mp3',
+      '/assets/audio/Lizzo_Boys.mp3',
+      '/assets/audio/The_One_Thing.mp3',
+    ],
   },
 } as const

@@ -34,6 +34,7 @@ from ..persistence.repository import LeaderboardRepository
 from ..hardware.ports import LEDPort
 from ..hardware.simulator import SimulatorLEDAdapter
 from .models import (
+    AudioPlaybackErrorRequest,
     AdminChallengeAvailabilityRequest,
     AdminLoginRequest,
     AdminStopRequest,
@@ -65,6 +66,7 @@ STRICT_CSP = (
     )
 MAX_BODY = 64 * 1024
 logger = logging.getLogger("birdquiz.api")
+AUDIO_ERROR_LOG_PATH = Path(__file__).resolve().parents[3] / "logs" / "birdquiz.log"
 
 
 def utc_iso() -> str:
@@ -250,6 +252,36 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
     @app.get("/api/health")
     async def health():
         return {"status": "ok", "challenge_questions_loaded": len(questions), "database_ready": True}
+
+    @app.post("/api/client-errors/audio")
+    async def log_audio_playback_error(body: AudioPlaybackErrorRequest):
+        log_path = AUDIO_ERROR_LOG_PATH
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("a", encoding="utf-8") as log_file:
+            log_file.write(
+                f"{utc_iso()} ERROR audio_unavailable screen={body.screen} "
+                f"question_id={body.question_id} reason={body.reason}\n"
+            )
+
+        if body.screen == "challenge" and body.session_id:
+            challenge = app.state.challenges.get(body.session_id)
+            if (
+                challenge is not None
+                and challenge.questions[challenge.current_index]["id"] == body.question_id
+            ):
+                app.state.challenges.pop(body.session_id, None)
+        elif body.screen == "freeplay" and body.session_id:
+            session = get_freeplay(body.session_id)
+            if session is not None and session.current_question_id == body.question_id:
+                app.state.freeplay_session = None
+
+        logger.error(
+            "Question audio unavailable: screen=%s question_id=%s reason=%s",
+            body.screen,
+            body.question_id,
+            body.reason,
+        )
+        return {"accepted": True}
 
     @app.get("/api/config")
     async def config():

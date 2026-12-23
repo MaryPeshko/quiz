@@ -26,7 +26,7 @@ import { LeaderboardScreen } from './screens/LeaderboardScreen'
 import { ResultScreen } from './screens/ResultScreen'
 import { StopConfirmScreen } from './screens/StopConfirmScreen'
 import { AboutChallengeScreen } from './screens/AboutChallengeScreen'
-import type { FreeplayResult, Language, LeaderboardRecord, Question, Result, Screen } from './screens/types'
+import type { AudioFailureReason, FreeplayResult, Language, LeaderboardRecord, Question, Result, Screen } from './screens/types'
 
 const API = '/api'
 const LETTER_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']
@@ -597,15 +597,74 @@ function App() {
 
   useEffect(() => {
     if (screen !== 'start') return
-    const audio = new Audio(ASSETS.audio.attract)
-    audio.loop = true
-    audio.volume = 0.25
-    void audio.play().catch(() => undefined)
+    let lastTrack: string | null = null
+    let tracks = [...ASSETS.audio.startPlaylist]
+    let nextTrackIndex = 0
+    let stopped = false
+    let currentAudio: HTMLAudioElement | null = null
+
+    const shuffleTracks = () => {
+      const shuffled = [...ASSETS.audio.startPlaylist]
+      for (let index = shuffled.length - 1; index > 0; index -= 1) {
+        const swapIndex = Math.floor(Math.random() * (index + 1))
+        ;[shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]]
+      }
+      if (shuffled.length > 1 && shuffled[0] === lastTrack) {
+        ;[shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]]
+      }
+      return shuffled
+    }
+
+    const playNext = () => {
+      if (stopped || tracks.length === 0) return
+      if (nextTrackIndex >= tracks.length) {
+        tracks = shuffleTracks()
+        nextTrackIndex = 0
+      }
+      const track = tracks[nextTrackIndex++]
+      lastTrack = track
+      const audio = new Audio(track)
+      currentAudio = audio
+      audio.volume = 0.25
+      audio.addEventListener('ended', playNext, { once: true })
+      audio.addEventListener('error', playNext, { once: true })
+      void audio.play().catch(() => undefined)
+    }
+
+    tracks = shuffleTracks()
+    playNext()
     return () => {
-      audio.pause()
-      audio.currentTime = 0
+      stopped = true
+      currentAudio?.pause()
+      if (currentAudio) currentAudio.currentTime = 0
     }
   }, [screen])
+
+  const handleQuestionAudioUnavailable = async (
+    screenName: 'challenge' | 'freeplay',
+    sessionId: string | null,
+    questionId: string,
+    reason: AudioFailureReason,
+  ) => {
+    try {
+      await apiPost('/client-errors/audio', {
+        screen: screenName,
+        session_id: sessionId,
+        question_id: questionId,
+        reason,
+      })
+    } catch (error) {
+      console.error('Could not save question audio error to backend logs', error)
+    } finally {
+      setChallengeId(null)
+      setQuestion(null)
+      setFreeplayId(null)
+      setFreeplayQuestion(null)
+      setTimerActivatedQuestionId(null)
+      setStatusMessage('')
+      setScreen('start')
+    }
+  }
 
   // 5) Render tree: declarative screen selection based on current state.
   return (
@@ -699,6 +758,7 @@ function App() {
 
       {screen === 'challenge' && question && (
         <ChallengeScreen
+          language={language}
           challengeId={challengeId}
           question={question}
           questionIndex={questionIndex}
@@ -713,7 +773,8 @@ function App() {
             })
           }}
           onTimerActivated={(questionId) => setTimerActivatedQuestionId(questionId)}
-          onAudioUnavailable={() => setScreen('start')}
+          onAudioUnavailable={(questionId, reason) =>
+            handleQuestionAudioUnavailable('challenge', challengeId, questionId, reason)}
           onSubmitAnswer={(selectedIndex) => void submitAnswer(selectedIndex)}
         />
       )}
@@ -741,7 +802,8 @@ function App() {
             })
           }}
           onTimerActivated={(questionId) => setTimerActivatedQuestionId(questionId)}
-          onAudioUnavailable={() => setScreen('start')}
+          onAudioUnavailable={(questionId, reason) =>
+            handleQuestionAudioUnavailable('freeplay', freeplayId, questionId, reason)}
           onSubmitAnswer={(selectedIndex) => void submitFreeplayAnswer(selectedIndex)}
           onTimeUp={() => void submitFreeplayNoAnswer()}
         />

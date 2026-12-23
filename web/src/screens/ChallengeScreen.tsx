@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { ASSETS } from '../assets'
-import type { Question } from './types'
+import type { AudioFailureReason, Language, Question } from './types'
 
 interface ChallengeScreenProps {
+  language: Language
   challengeId: string | null
   question: Question
   questionIndex: number
@@ -15,11 +15,12 @@ interface ChallengeScreenProps {
     challengeId: string, questionId: string
   ) => Promise<void>
   onTimerActivated: (questionId: string) => void
-  onAudioUnavailable: () => void
+  onAudioUnavailable: (questionId: string, reason: AudioFailureReason) => Promise<void>
   onSubmitAnswer: (selectedIndex: number) => void
 }
 
 export function ChallengeScreen({
+  language,
   challengeId,
   question,
   answerIndex,
@@ -34,6 +35,9 @@ export function ChallengeScreen({
   const limitSeconds = isAudio ? 12 : 10
   const [timerActive, setTimerActive] = useState(!isAudio)
   const [remainingSeconds, setRemainingSeconds] = useState(limitSeconds)
+  const [audioError, setAudioError] = useState('')
+  const failureReported = useRef(false)
+  const failureReason = useRef<AudioFailureReason>('load_error')
   // Prevent duplicate timer-start API requests for the same audio question.
   const timerStartRequested = useRef(false)
   const onTimerActivatedRef = useRef(onTimerActivated)
@@ -49,24 +53,48 @@ export function ChallengeScreen({
 
   useEffect(() => {
     timerStartRequested.current = false
+    failureReported.current = false
+    setAudioError('')
     setRemainingSeconds(limitSeconds)
     setTimerActive(!isAudio)
     if (!isAudio) onTimerActivatedRef.current(question.id)
   }, [question.id, isAudio, limitSeconds])
+
+  const reportAudioFailure = (reason: AudioFailureReason) => {
+    if (failureReported.current) return
+    failureReported.current = true
+    failureReason.current = reason
+    setTimerActive(false)
+    setAudioError(language === 'de'
+      ? 'Audio nicht verfügbar. Zurück zum Start…'
+      : 'Audio unavailable. Returning to Start…')
+  }
+
+  useEffect(() => {
+    if (isAudio && !question.media?.src) reportAudioFailure('missing_source')
+  }, [isAudio, question.id, question.media?.src])
+
+  useEffect(() => {
+    if (!audioError) return
+    const timeout = window.setTimeout(() => {
+      void onAudioUnavailableRef.current(question.id, failureReason.current)
+    }, 2_000)
+    return () => window.clearTimeout(timeout)
+  }, [audioError, question.id])
 
   useEffect(() => {
     if (answerLocked) setTimerActive(false)
   }, [answerLocked])
 
   useEffect(() => {
-    if (!isAudio || timerActive || answerLocked) return
+    if (!isAudio || timerActive || answerLocked || audioError) return
 
     const timeout = window.setTimeout(() => {
-      onAudioUnavailableRef.current()
+      reportAudioFailure('playback_timeout')
     }, 5_000)
 
     return () => window.clearTimeout(timeout)
-  }, [isAudio, timerActive, answerLocked, question.id])
+  }, [isAudio, timerActive, answerLocked, question.id, audioError])
 
   useEffect(() => {
     if (!timerActive) return
@@ -81,7 +109,7 @@ export function ChallengeScreen({
   }, [timerActive, limitSeconds, question.id])
 
   const handleAudioPlaying = () => {
-    if (!isAudio || !challengeId || timerStartRequested.current || answerLocked) return
+    if (!isAudio || !challengeId || timerStartRequested.current || answerLocked || audioError) return
     timerStartRequested.current = true
 
     void onStartAudioTimer(challengeId, question.id)
@@ -92,6 +120,7 @@ export function ChallengeScreen({
       })
       .catch(() => {
         timerStartRequested.current = false
+        reportAudioFailure('timer_start_failed')
       })
   }
 
@@ -104,22 +133,23 @@ export function ChallengeScreen({
       </div>
       <h2>{question.prompt}</h2>
       {question.image && <img className="answer-image" src={`/${question.image}`} alt="Bird" />}
-      {question.media && <audio
+      {isAudio && question.media?.src && <audio
         autoPlay
-        src={question.media.src ? `/${question.media.src}` : ASSETS.audio.attract}
+        src={`/${question.media.src}`}
         onPlaying={handleAudioPlaying}
+        onError={() => reportAudioFailure('load_error')}
       />}
       <div className="answer-grid">
         {question.answers.map((answer, index) => (
           <button
             key={answer}
             className={answerIndex === index ? 'selected' : ''}
-            disabled={answerLocked || (isAudio && !timerActive)}
+            disabled={answerLocked || !!audioError || (isAudio && !timerActive)}
             onClick={() => onSubmitAnswer(index)}
           ><span>B{index + 1}</span>{answer}</button>
         ))}
       </div>
-      {statusMessage && <p className="status">{statusMessage}</p>}
+      {(audioError || statusMessage) && <p className="status">{audioError || statusMessage}</p>}
     </section>
   )
 }
