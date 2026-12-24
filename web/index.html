@@ -4,6 +4,11 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      if (new URLSearchParams(window.location.search).get('showCursor') === '1') {
+        document.documentElement.setAttribute('data-show-cursor', 'true')
+      }
+    </script>
     <title>web</title>
   </head>
   <body>

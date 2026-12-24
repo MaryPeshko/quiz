@@ -1,3 +1,9 @@
+## Cursor visibility
+
+The cursor is hidden by default for kiosk use. To show it while using the app locally with a mouse, add `?showCursor=1` to the URL, for example: `http://localhost:5173/?showCursor=1`.
+
+Alternatively, comment out the global cursor-hiding rule at lines 34–38 of `src/index.css` to show the cursor without a query parameter. Restore the rule when you want the cursor hidden again.
+
 # React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.

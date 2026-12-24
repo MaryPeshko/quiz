@@ -31,9 +31,9 @@
   background: var(--bg);
 }
 
-html,
-body,
-* {
+html:not([data-show-cursor='true']),
+html:not([data-show-cursor='true']) body,
+html:not([data-show-cursor='true']) body * {
   cursor: none !important;
 }
 
