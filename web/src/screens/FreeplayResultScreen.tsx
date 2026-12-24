@@ -32,12 +32,14 @@ export function FreeplayResultScreen({
         {isGerman ? 'Richtige Antwort:' : 'Correct answer:'} <strong>{result.correct_answer}</strong>
       </p>
       <div className="freeplay-result-actions">
-        <button type="button" onClick={onNewQuestion}>
-          <span>B1</span>{isGerman ? 'Neue Frage' : 'New question'}
+        <button type="button" className="freeplay-result-button b1-button" onClick={onNewQuestion}>
+          {isGerman ? 'Neue Frage' : 'New question'}
         </button>
-        <button type="button" onClick={onBackToStart}>
-          <span>B2</span>{isGerman ? 'Zurück zum Start' : 'Back to start'}
+        <button type="button" className="freeplay-result-button b2-button" onClick={onBackToStart}>
+          {isGerman ? 'Zurück zum Start' : 'Back to start'}
         </button>
+        <div className="freeplay-button-placeholder b3-placeholder" aria-hidden="true" />
+        <div className="freeplay-button-placeholder b4-placeholder" aria-hidden="true" />
       </div>
       <p className="freeplay-return-hint">
         {isGerman ? 'Automatische Rückkehr in 15 Sekunden' : 'Returning to start in 15 seconds'}

@@ -33,9 +33,14 @@ export function AboutChallengeScreen({
             ? 'Das Turnier ist derzeit nicht aktiv. Komm zurück, wenn die Challenge geöffnet ist.'
             : 'The tournament is not active right now. Come back when the Challenge is open.')}</p>
         {statusMessage && <p className="about-status">{statusMessage}</p>}
-        <button className="about-back-button" onClick={onBack}>
-          B1 {german ? 'Zurück' : 'Back'}
-        </button>
+        <div className="about-challenge-actions">
+          <button type="button" className="about-back-button b1-button" onClick={onBack}>
+            {german ? 'Zurück' : 'Back'}
+          </button>
+          <div className="about-button-placeholder b2-button-placeholder" aria-hidden="true" />
+          <div className="about-button-placeholder b3-button-placeholder" aria-hidden="true" />
+          <div className="about-button-placeholder b4-button-placeholder" aria-hidden="true" />
+        </div>
       </div>
     </section>
   )

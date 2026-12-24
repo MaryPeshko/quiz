@@ -21,9 +21,14 @@ export function ResultScreen({ language, result, onBackToStart }: ResultScreenPr
           </li>
         ))}
       </ol>
-      <button className="back-button" onClick={onBackToStart}>
-        {language === 'de' ? 'Zum Start' : 'Back to start'}
-      </button>
+      <div className="result-actions">
+        <button type="button" className="result-back-button b1-button" onClick={onBackToStart}>
+          {language === 'de' ? 'Zum Start' : 'Back to start'}
+        </button>
+        <div className="result-button-placeholder b2-button-placeholder" aria-hidden="true" />
+        <div className="result-button-placeholder b3-button-placeholder" aria-hidden="true" />
+        <div className="result-button-placeholder b4-button-placeholder" aria-hidden="true" />
+      </div>
     </section>
   )
 }

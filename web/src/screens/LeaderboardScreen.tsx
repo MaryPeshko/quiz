@@ -19,9 +19,14 @@ export function LeaderboardScreen({ language, records, onBackToStart }: Leaderbo
           </li>
         ))}
       </ol>
-      <button className="back-button" onClick={onBackToStart}>
-        B2 / B4 {language === 'de' ? 'Zum Start' : 'Back to start'}
-      </button>
+      <div className="leaderboard-actions">
+        <button type="button" className="leaderboard-back-button b1-button" onClick={onBackToStart}>
+          {language === 'de' ? 'Zum Start' : 'Back to start'}
+        </button>
+        <div className="leaderboard-button-placeholder b2-button-placeholder" aria-hidden="true" />
+        <div className="leaderboard-button-placeholder b3-button-placeholder" aria-hidden="true" />
+        <div className="leaderboard-button-placeholder b4-button-placeholder" aria-hidden="true" />
+      </div>
     </section>
   )
 }

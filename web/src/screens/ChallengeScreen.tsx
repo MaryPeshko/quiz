@@ -146,7 +146,7 @@ export function ChallengeScreen({
             className={answerIndex === index ? 'selected' : ''}
             disabled={answerLocked || !!audioError || (isAudio && !timerActive)}
             onClick={() => onSubmitAnswer(index)}
-          ><span>B{index + 1}</span>{answer}</button>
+          >{answer}</button>
         ))}
       </div>
       {(audioError || statusMessage) && <p className="status">{audioError || statusMessage}</p>}

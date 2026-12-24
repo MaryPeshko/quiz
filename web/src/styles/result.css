@@ -19,4 +19,43 @@
   .final-score {
     font-size: 30px;
   }
+
+  .result-actions {
+    grid-template-rows: repeat(2, 52px);
+  }
+
+  .result-back-button,
+  .result-button-placeholder {
+    min-height: 52px;
+    font-size: 14px;
+    padding: 10px 14px;
+  }
+}
+
+.result-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 52px);
+  gap: 10px;
+  width: min(440px, 70vw);
+  margin: 20px auto 0;
+}
+
+.result-back-button {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: rgba(255, 237, 145, 1);
+  color: #132d38;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.result-button-placeholder {
+  min-height: 52px;
+  width: 100%;
+  border-radius: 18px;
+  background: rgba(255, 237, 145, 0.55);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.10);
 }

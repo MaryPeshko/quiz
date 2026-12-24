@@ -40,19 +40,15 @@ export function StartScreen({
       </div>
       <div className="start-actions">
         <button onClick={onFreePlay}>
-          <span>B1</span>
           {language === 'de' ? 'Freies Spiel' : 'Free Play'}
         </button>
         <button onClick={onChallenge}>
-          <span>B2</span>
           Challenge
         </button>
         <button onClick={onToggleLanguage}>
-          <span>B3</span>
           DE / ENG
         </button>
         <button onClick={onOpenLeaderboard}>
-          <span>B4</span>
           {language === 'de' ? 'Bestenliste' : 'Leaderboard'}
         </button>
       </div>

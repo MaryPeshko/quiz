@@ -17,12 +17,14 @@ export function NicknameExitConfirmScreen({
     <section className="screen nickname-exit-confirm-screen">
       <h1>{isGerman ? 'Zurück zum Startbildschirm?' : 'Return to start screen?'}</h1>
       <div className="nickname-exit-confirm-actions">
-        <button type="button" onClick={onYes}>
-          <span>B1</span>{isGerman ? 'Ja' : 'Yes'}
+        <button type="button" className="b1-button" onClick={onYes}>
+          {isGerman ? 'Ja' : 'Yes'}
         </button>
-        <button type="button" onClick={onNo}>
-          <span>B2</span>{isGerman ? 'Nein' : 'No'}
+        <button type="button" className="b2-button" onClick={onNo}>
+          {isGerman ? 'Nein' : 'No'}
         </button>
+        <div className="nickname-button-placeholder b3-button-placeholder" aria-hidden="true" />
+        <div className="nickname-button-placeholder b4-button-placeholder" aria-hidden="true" />
       </div>
     </section>
   )

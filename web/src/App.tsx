@@ -116,7 +116,6 @@ function App() {
       if (config.challenge_enabled) {
         setScreen('nickname')
         setNickname('')
-        setNicknameError('')
       } else {
         setScreen('about-challenge')
       }
@@ -321,7 +320,6 @@ function App() {
   }, [screen, challengeId, question, answerLocked, timerActivatedQuestionId])
 
   const startChallenge = async () => {
-    setNicknameError('')
     if (nickname.length < 3 || nickname.length > 6) {
       setNicknameError(language === 'de' ? '3 bis 6 Buchstaben' : 'Use 3 to 6 letters')
       return
@@ -443,13 +441,21 @@ function App() {
     if (next.length === 4) void submitPin(next)
   }
 
+  const addSelectedNicknameLetter = () => {
+    const selectedLetter = LETTER_ROWS[letterRow]?.[letterColumn]
+    if (!selectedLetter) return
+
+    setNickname((current) => current.length < 6 ? current + selectedLetter : current)
+    setNicknameError('')
+  }
+
 
   // 4) Central input router: maps arcade events to screen-specific actions.
   useArcadeInput(
     (input: LogicalInput) => {
       if (screen === 'start') {
         if (input === 'b1') {
-          void startFreeplay()
+          setScreen('freeplay-start')
           return
         }
         if (input === 'b2') {
@@ -481,10 +487,7 @@ function App() {
         }
         if (input === 'left') setLetterColumn((c) => (c - 1 + LETTER_ROWS[letterRow].length) % LETTER_ROWS[letterRow].length)
         if (input === 'right') setLetterColumn((c) => (c + 1) % LETTER_ROWS[letterRow].length)
-        if (input === 'b1' && nickname.length < 6) {
-          setNickname((value) => value + LETTER_ROWS[letterRow][letterColumn])
-          setNicknameError('')
-        }
+        if (input === 'b1') addSelectedNicknameLetter()
         if (input === 'b2') void startChallenge()
         if (input === 'b3') setNickname((value) => value.slice(0, -1))
         if (input === 'b4') setScreen('nickname-exit-confirm')
@@ -529,6 +532,7 @@ function App() {
 
       if (screen === 'freeplay-start') {
         if (input === 'b1') void startFreeplay()
+        if (input === 'b2') setScreen('start')
         return
       }
 
@@ -560,8 +564,13 @@ function App() {
         return
       }
 
-      if (screen === 'leaderboard' || screen === 'result') {
-        if (input === 'b2' || input === 'b4') setScreen('start')
+      if (screen === 'leaderboard') {
+        if (input === 'b1') setScreen('start')
+        return
+      }
+
+      if (screen === 'result') {
+        if (input === 'b1') setScreen('start')
       }
     },
     () => {
@@ -702,12 +711,7 @@ function App() {
             setLetterRow(rowIndex)
             setLetterColumn(columnIndex)
           }}
-          onAddLetter={() => {
-            if (nickname.length < 6) {
-              setNickname((value) => value + LETTER_ROWS[letterRow][letterColumn])
-              setNicknameError('')
-            }
-          }}
+          onAddLetter={addSelectedNicknameLetter}
           onStartChallenge={() => void startChallenge()}
           onDeleteLetter={() => setNickname((value) => value.slice(0, -1))}
           onReturn={() => setScreen('nickname-exit-confirm')}
@@ -719,7 +723,6 @@ function App() {
           language={language}
           onYes={() => {
             setNickname('')
-            setNicknameError('')
             setLetterRow(1)
             setLetterColumn(0)
             setScreen('start')
@@ -781,7 +784,9 @@ function App() {
 
       {screen === 'freeplay-start' && (
         <FreeplayStartScreen
+          language={language}
           onStart={() => void startFreeplay()}
+          onStartScreen={() => setScreen('start')}
         />
       )}
 

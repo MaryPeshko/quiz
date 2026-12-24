@@ -1,3 +1,4 @@
+import { ASSETS } from '../assets'
 import type { Language } from './types'
 
 interface NicknameScreenProps {
@@ -28,7 +29,14 @@ export function NicknameScreen({
   onReturn,
 }: NicknameScreenProps) {
   return (
-    <section className="screen nickname-screen">
+    <section
+      className="screen nickname-screen"
+      style={{
+        backgroundImage:
+          `linear-gradient(rgba(8, 38, 54, 0.2), rgba(8, 38, 54, 0.45)),
+           url('${ASSETS.startScreen.background}')`,
+      }}
+    >
       <h1>{language === 'de' ? 'Spitzname' : 'Nickname'}</h1>
       <div className="nickname-value">{nickname || '___'}</div>
       <div className="letter-grid">
@@ -45,10 +53,10 @@ export function NicknameScreen({
         ))}
       </div>
       <div className="nickname-actions">
-        <button onClick={onAddLetter}>B1 {language === 'de' ? 'Buchstabe' : 'Add letter'}</button>
-        <button onClick={onStartChallenge}>B2 {language === 'de' ? 'Start' : 'Start'}</button>
-        <button onClick={onDeleteLetter}>B3 {language === 'de' ? 'Löschen' : 'Delete'}</button>
-        <button onClick={onReturn}> {language === 'de' ? 'Zurück' : 'Return'}</button>
+        <button className="nickname-button b1-button" onClick={onAddLetter}>{language === 'de' ? 'Buchstabe' : 'Add letter'}</button>
+        <button className="nickname-button b2-button" onClick={onStartChallenge}>{language === 'de' ? 'Start' : 'Start'}</button>
+        <button className="nickname-button b3-button" onClick={onDeleteLetter}>{language === 'de' ? 'Löschen' : 'Delete'}</button>
+        <button className="nickname-button b4-button" onClick={onReturn}>{language === 'de' ? 'Zurück' : 'Return'}</button>
       </div>
       {nicknameError && <p className="error">{nicknameError}</p>}
     </section>

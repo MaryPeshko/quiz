@@ -1,4 +1,14 @@
-.nickname-screen,
+.nickname-screen {
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  color: white;
+}
+
+.nickname-screen h1 {
+  color: white;
+}
+
 .pin-screen,
 .nickname-exit-confirm-screen {
   background: linear-gradient(135deg, #edf7fa, #dceaf2);
@@ -9,14 +19,21 @@
 
 .nickname-value,
 .pin-value {
-  min-width: 480px;
+  min-width: 504px;
   margin-bottom: 24px;
   padding: 18px;
   border-radius: 16px;
   background: white;
   box-shadow: 0 8px 24px rgba(35, 75, 100, 0.12);
-  font-size: 48px;
+  font-size: 40px;
   letter-spacing: 0.12em;
+}
+
+.nickname-value {
+  width: 453.6px;
+  min-width: 453.6px;
+  padding-block: 18.9px;
+  color: #162334;
 }
 
 .letter-grid,
@@ -50,30 +67,46 @@
 }
 
 .nickname-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(70px, auto));
   gap: 12px;
-  margin-top: 18px;
+  width: 70%;
+  max-width: 640px;
+  margin: 18px auto 0;
 }
 
-.nickname-exit-confirm-actions {
-  display: flex;
-  justify-content: center;
-  gap: 16px;
-  margin-top: 20px;
-}
-
-.nickname-exit-confirm-actions button {
-  min-width: 220px;
-  padding: 18px 24px;
-}
-
-.nickname-exit-confirm-actions button span {
+.nickname-actions button span {
   display: inline-block;
   margin-right: 10px;
   border-radius: 50%;
   background: #1d6fa5;
   color: white;
   padding: 5px 9px;
+}
+
+.nickname-exit-confirm-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(70px, auto));
+  gap: 16px;
+  margin: 20px auto 0;
+  width: 70%;
+  max-width: 640px;
+}
+
+.nickname-exit-confirm-actions button {
+  width: 100%;
+  min-width: 220px;
+  padding: 18px 24px;
+}
+
+.nickname-button-placeholder {
+  min-height: 70px;
+  width: 100%;
+  border-radius: 25px;
+  background: rgba(255, 237, 145, 0.55);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.10);
 }
 
 .digit-grid {
@@ -84,16 +117,24 @@
 @media (max-width: 800px) {
   .letter-row button { width: 58px; height: 58px; }
   .nickname-value,
-  .pin-value { min-width: 280px; }
-  .nickname-actions { flex-wrap: wrap; justify-content: center; }
-  .nickname-exit-confirm-actions { flex-wrap: wrap; }
+  .pin-value { min-width: 294px; }
+  .nickname-value {
+    width: 264.6px;
+    min-width: 264.6px;
+  }
+  .nickname-actions {
+    width: 70%;
+  }
+  .nickname-exit-confirm-actions {
+    width: 70%;
+  }
 }
 
 @media (min-width: 1100px) and (max-width: 1366px) and (min-height: 900px) and (max-aspect-ratio: 13/10) {
-  .nickname-value,
-  .pin-value {
-    min-width: 620px;
-    font-size: 62px;
+  .nickname-value {
+    width: 453.6px;
+    min-width: 453.6px;
+    padding-block: 18.9px;
   }
 
   .letter-row button,
@@ -105,5 +146,9 @@
 
   .digit-grid {
     grid-template-columns: repeat(5, 86px);
+  }
+
+  .nickname-button-placeholder {
+    min-height: 88px;
   }
 }

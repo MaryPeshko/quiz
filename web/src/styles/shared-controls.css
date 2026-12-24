@@ -3,7 +3,14 @@
 .nickname-actions button,
 .confirm-button,
 .back-button,
-.admin-row {
+.admin-row,
+.freeplay-start-button,
+.freeplay-start-screen-button,
+.freeplay-result-button,
+.nickname-exit-confirm-actions button,
+.about-back-button,
+.leaderboard-back-button,
+.result-back-button {
   min-height: 70px;
   border-radius: 25px;
   background: rgba(255, 237, 145, 1.00);
@@ -27,9 +34,47 @@
   .nickname-actions button,
   .confirm-button,
   .back-button,
-  .admin-row {
+  .admin-row,
+  .freeplay-start-button,
+  .freeplay-start-screen-button,
+  .freeplay-result-button,
+  .nickname-exit-confirm-actions button,
+  .about-back-button,
+  .leaderboard-back-button,
+  .result-back-button {
     min-height: 88px;
-    font-size: 30px;
+    font-size: 24px;
     padding: 14px 18px;
   }
+}
+
+.fixed-two-column-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.fixed-two-column-layout .b1 {
+  grid-column: 1 / 2;
+}
+
+/* Fixed physical control positions across action grids. */
+:is(.b1-button, .freeplay-start-button) {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+:is(.b2-button, .b2-button-placeholder, .freeplay-start-screen-button) {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+:is(.b3-button, .b3-button-placeholder, .b3-placeholder) {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+:is(.b4-button, .b4-button-placeholder, .b4-placeholder) {
+  grid-column: 2;
+  grid-row: 2;
 }

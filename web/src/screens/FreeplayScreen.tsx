@@ -156,7 +156,7 @@ export function FreeplayScreen({
             className={answerIndex === index ? 'selected' : ''}
             onClick={() => onSubmitAnswer(index)}
             disabled={answerLocked || !!audioError || (isAudio && !timerActive)}
-          ><span>B{index + 1}</span>{answer}</button>
+          >{answer}</button>
         ))}
       </div>
       {(statusMessage || audioError) && <p className="status">{statusMessage || audioError}</p>}
