@@ -34,7 +34,7 @@
 html,
 body,
 * {
-  cursor: none;
+  cursor: none !important;
 }
 
 @media (prefers-color-scheme: dark) {
