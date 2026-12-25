@@ -2,7 +2,9 @@
   background: linear-gradient(135deg, #edf7fa, #dceaf2);
 }
 
-.challenge-screen .status { color: #1d6fa5; }
+.challenge-screen .status {
+  color: #1d6fa5;
+}
 
 .question-progress {
   font-size: 24px;
@@ -36,7 +38,9 @@
   gap: 14px;
 }
 
-.answer-grid button { padding: 18px; }
+.answer-grid button {
+  padding: 18px;
+}
 
 .answer-grid button.answer-correct,
 .answer-grid button.answer-correct:disabled {
@@ -52,7 +56,9 @@
   opacity: 1;
 }
 
-.answer-grid button:disabled { cursor: default; }
+.answer-grid button:disabled {
+  cursor: default;
+}
 
 .answer-grid button span {
   display: inline-block;
@@ -69,13 +75,18 @@
   transform: translateY(-2px);
 }
 
-.challenge-screen audio { margin: 0 0 18px; }
+.challenge-screen audio {
+  margin: 0 0 18px;
+}
 
 @media (max-width: 800px) {
-  .answer-grid { grid-template-columns: 1fr; }
+  .answer-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (min-width: 1100px) and (max-width: 1366px) and (min-height: 900px) and (max-aspect-ratio: 13/10) {
+
   .question-progress,
   .question-timer {
     font-size: 30px;
@@ -96,4 +107,13 @@
     font-size: 22px;
     padding: 7px 12px;
   }
+}
+
+.challenge-start-title {
+  font-size: clamp(40px, 5vw, 65px);
+  margin-bottom: 30px;
+  padding: 25px 25px;
+  line-height: 1.1;
+  text-transform: uppercase;
+  color: #ffffff;
 }

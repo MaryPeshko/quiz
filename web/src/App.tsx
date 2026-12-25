@@ -17,6 +17,7 @@ import { StartScreen } from './screens/StartScreen'
 import { NicknameScreen } from './screens/NicknameScreen'
 import { NicknameExitConfirmScreen } from './screens/NicknameExitConfirmScreen'
 import { ChallengeScreen } from './screens/ChallengeScreen'
+import { ChallengeStartScreen } from './screens/ChallengeStartScreen'
 import { FreeplayStartScreen } from './screens/FreeplayStartScreen'
 import { FreeplayScreen } from './screens/FreeplayScreen'
 import { FreeplayResultScreen } from './screens/FreeplayResultScreen'
@@ -60,6 +61,7 @@ function App() {
   const [letterRow, setLetterRow] = useState(1)
   const [letterColumn, setLetterColumn] = useState(0)
   const [nicknameError, setNicknameError] = useState('')
+  const [nicknameValidating, setNicknameValidating] = useState(false)
   const [pin, setPin] = useState('')
   const [pinDigit, setPinDigit] = useState(0)
   const [adminIndex, setAdminIndex] = useState(0)
@@ -83,8 +85,10 @@ function App() {
   const [timerActivatedQuestionId, setTimerActivatedQuestionId] = useState<string | null>(null)
   const [pinReturnToStop, setPinReturnToStop] = useState(false)
   const freeplayStartInputReadyAt = useRef(0)
+  const challengeStartInputReadyAt = useRef(0)
   const challengeInputReadyAt = useRef(0)
   const freeplayInputReadyAt = useRef(0)
+  const nicknameValidationInProgress = useRef(false)
 
   useEffect(() => {
     void apiGet<{ challenge_enabled: boolean }>('/config')
@@ -104,6 +108,17 @@ function App() {
     setScreen('freeplay-start')
   }
   const isFreeplayStartInputReady = () => Date.now() >= freeplayStartInputReadyAt.current
+  const enterChallengeStart = () => {
+    challengeStartInputReadyAt.current = Date.now() + 500
+    setScreen('challenge-start')
+  }
+  const isChallengeStartInputReady = () => Date.now() >= challengeStartInputReadyAt.current
+  const returnFromChallengeStart = () => {
+    if (!isChallengeStartInputReady()) return
+    setNickname('')
+    setNicknameError('')
+    setScreen('start')
+  }
 
   const loadLeaderboard = async () => {
     const response = await fetch(`${API}/leaderboard/local`)
@@ -344,10 +359,6 @@ function App() {
   }, [screen, challengeId, question, answerLocked, timerActivatedQuestionId])
 
   const startChallenge = async () => {
-    if (nickname.length < 3 || nickname.length > 6) {
-      setNicknameError(language === 'de' ? '3 bis 6 Buchstaben' : 'Use 3 to 6 letters')
-      return
-    }
     try {
       await apiPost('/nicknames/validate', { nickname })
       const data = await apiPost<{
@@ -367,6 +378,31 @@ function App() {
       setScreen('challenge')
     } catch (error) {
       setNicknameError(error instanceof Error ? error.message : 'Could not start challenge')
+    }
+  }
+
+  const continueToChallengeStart = async () => {
+    if (nicknameValidationInProgress.current) return
+    if (nickname.length < 3 || nickname.length > 6) {
+      setNicknameError(language === 'de' ? '3 bis 6 Buchstaben' : 'Use 3 to 6 letters')
+      return
+    }
+
+    nicknameValidationInProgress.current = true
+    setNicknameValidating(true)
+    setNicknameError('')
+    try {
+      const validation = await apiPost<{ accepted: boolean }>('/nicknames/validate', { nickname })
+      if (!validation.accepted) {
+        setNicknameError(language === 'de' ? 'Name bereits vergeben' : 'Nickname is already taken')
+        return
+      }
+      enterChallengeStart()
+    } catch (error) {
+      setNicknameError(error instanceof Error ? error.message : 'Could not validate nickname')
+    } finally {
+      nicknameValidationInProgress.current = false
+      setNicknameValidating(false)
     }
   }
 
@@ -496,6 +532,7 @@ function App() {
       }
 
       if (screen === 'nickname') {
+        if (nicknameValidating) return
         if (input === 'up') {
           setLetterRow((r) => {
             const nextRow = (r - 1 + LETTER_ROWS.length) % LETTER_ROWS.length
@@ -513,7 +550,7 @@ function App() {
         if (input === 'left') setLetterColumn((c) => (c - 1 + LETTER_ROWS[letterRow].length) % LETTER_ROWS[letterRow].length)
         if (input === 'right') setLetterColumn((c) => (c + 1) % LETTER_ROWS[letterRow].length)
         if (input === 'b1') addSelectedNicknameLetter()
-        if (input === 'b2') void startChallenge()
+        if (input === 'b2') void continueToChallengeStart()
         if (input === 'b3') setNickname((value) => value.slice(0, -1))
         if (input === 'b4') setScreen('nickname-exit-confirm')
         return
@@ -528,6 +565,13 @@ function App() {
           setScreen('start')
         }
         if (input === 'b2') setScreen('nickname')
+        return
+      }
+
+      if (screen === 'challenge-start') {
+        if (!isChallengeStartInputReady()) return
+        if (input === 'b1') void startChallenge()
+        if (input === 'b2') returnFromChallengeStart()
         return
       }
 
@@ -726,6 +770,7 @@ function App() {
           language={language}
           nickname={nickname}
           nicknameError={nicknameError}
+          isValidating={nicknameValidating}
           letterRow={letterRow}
           letterColumn={letterColumn}
           letterRows={LETTER_ROWS}
@@ -734,7 +779,7 @@ function App() {
             setLetterColumn(columnIndex)
           }}
           onAddLetter={addSelectedNicknameLetter}
-          onStartChallenge={() => void startChallenge()}
+          onStartChallenge={() => void continueToChallengeStart()}
           onDeleteLetter={() => setNickname((value) => value.slice(0, -1))}
           onReturn={() => setScreen('nickname-exit-confirm')}
         />
@@ -750,6 +795,16 @@ function App() {
             setScreen('start')
           }}
           onNo={() => setScreen('nickname')}
+        />
+      )}
+
+      {screen === 'challenge-start' && (
+        <ChallengeStartScreen
+          language={language}
+          onStart={() => {
+            if (isChallengeStartInputReady()) void startChallenge()
+          }}
+          onStartScreen={returnFromChallengeStart}
         />
       )}
 

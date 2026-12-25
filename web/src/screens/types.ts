@@ -11,6 +11,7 @@ export type Screen =
   | 'about-challenge'
   | 'nickname'
   | 'nickname-exit-confirm'
+  | 'challenge-start'
   | 'challenge'
   | 'freeplay-start'
   | 'freeplay'

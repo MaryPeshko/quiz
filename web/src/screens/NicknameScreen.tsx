@@ -5,6 +5,7 @@ interface NicknameScreenProps {
   language: Language
   nickname: string
   nicknameError: string
+  isValidating: boolean
   letterRow: number
   letterColumn: number
   letterRows: string[]
@@ -19,6 +20,7 @@ export function NicknameScreen({
   language,
   nickname,
   nicknameError,
+  isValidating,
   letterRow,
   letterColumn,
   letterRows,
@@ -47,16 +49,17 @@ export function NicknameScreen({
                 key={`${row}-${letter}`}
                 className={letterRow === rowIndex && letterColumn === columnIndex ? 'selected' : ''}
                 onClick={() => onSelectLetter(rowIndex, columnIndex)}
+                disabled={isValidating}
               >{letter}</button>
             ))}
           </div>
         ))}
       </div>
       <div className="nickname-actions">
-        <button className="nickname-button b1-button" onClick={onAddLetter}>{language === 'de' ? 'Buchstabe' : 'Add letter'}</button>
-        <button className="nickname-button b2-button" onClick={onStartChallenge}>{language === 'de' ? 'Start' : 'Start'}</button>
-        <button className="nickname-button b3-button" onClick={onDeleteLetter}>{language === 'de' ? 'Löschen' : 'Delete'}</button>
-        <button className="nickname-button b4-button" onClick={onReturn}>{language === 'de' ? 'Zurück' : 'Return'}</button>
+        <button className="nickname-button b1-button" onClick={onAddLetter} disabled={isValidating}>{language === 'de' ? 'Buchstabe' : 'Add letter'}</button>
+        <button className="nickname-button b2-button" onClick={onStartChallenge} disabled={isValidating}>{isValidating ? (language === 'de' ? 'Prüfen…' : 'Checking…') : 'Start'}</button>
+        <button className="nickname-button b3-button" onClick={onDeleteLetter} disabled={isValidating}>{language === 'de' ? 'Löschen' : 'Delete'}</button>
+        <button className="nickname-button b4-button" onClick={onReturn} disabled={isValidating}>{language === 'de' ? 'Zurück' : 'Return'}</button>
       </div>
       {nicknameError && <p className="error">{nicknameError}</p>}
     </section>
