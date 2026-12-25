@@ -1,0 +1,46 @@
+.challenge-result-screen {
+  background: url('/assets/startscreen/background/startscreen_background.png') center / cover no-repeat;
+  color: hsl(0, 0%, 100%);
+}
+
+.challenge-result-screen h1 {
+  width: 100%;
+  color: hsl(0, 0%, 100%);
+  font-size: clamp(48px, 7vw, 88px);
+  padding: 100px;
+}
+
+.challenge-result-content {
+  width: min(1100px, 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 72px);
+}
+
+.challenge-result-bird {
+  display: block;
+  width: min(100%, 480px);
+  max-height: 55vh;
+  justify-self: center;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.challenge-result-content h2 {
+  margin: 0;
+  color: hsl(0, 0%, 100%);
+  font-size: clamp(24px, 4vw, 40px);
+  line-height: 1.4;
+}
+
+@media (max-width: 700px) {
+  .challenge-result-content {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .challenge-result-bird {
+    max-height: 42vh;
+  }
+}

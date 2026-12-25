@@ -4,6 +4,7 @@ import './styles/shared-controls.css'
 import './styles/start.css'
 import './styles/nickname-pin.css'
 import './styles/challenge.css'
+import './styles/challenge-result.css'
 import './styles/freeplay.css'
 import './styles/leaderboard.css'
 import './styles/result.css'
@@ -17,6 +18,8 @@ import { StartScreen } from './screens/StartScreen'
 import { NicknameScreen } from './screens/NicknameScreen'
 import { NicknameExitConfirmScreen } from './screens/NicknameExitConfirmScreen'
 import { ChallengeScreen } from './screens/ChallengeScreen'
+import { ChallengeResultScreen } from './screens/ChallengeResultScreen'
+import type { ChallengeAnswerOutcome } from './screens/ChallengeResultScreen'
 import { ChallengeStartScreen } from './screens/ChallengeStartScreen'
 import { FreeplayStartScreen } from './screens/FreeplayStartScreen'
 import { FreeplayScreen } from './screens/FreeplayScreen'
@@ -82,6 +85,10 @@ function App() {
   const [heronFrame, setHeronFrame] = useState(0)
   const [answerLocked, setAnswerLocked] = useState(false)
   const [answerFeedback, setAnswerFeedback] = useState<AnswerFeedback | null>(null)
+  const [challengeResult, setChallengeResult] = useState<{
+    outcome: ChallengeAnswerOutcome
+    hasNextQuestion: boolean
+  } | null>(null)
   const [timerActivatedQuestionId, setTimerActivatedQuestionId] = useState<string | null>(null)
   const [pinReturnToStop, setPinReturnToStop] = useState(false)
   const freeplayStartInputReadyAt = useRef(0)
@@ -157,10 +164,23 @@ function App() {
       setQuestionIndex((current) => current + 1)
       setStatusMessage('')
       setAnswerLocked(false)
+      setChallengeResult(null)
+      setScreen('challenge')
       return
     }
     await finishChallenge()
     setAnswerLocked(false)
+  }
+
+  const showChallengeResult = async (
+    nextQuestion: Question | null,
+    outcome: ChallengeAnswerOutcome,
+  ) => {
+    await new Promise((resolve) => window.setTimeout(resolve, 2_000))
+    setChallengeResult({ outcome, hasNextQuestion: nextQuestion !== null })
+    setScreen('challenge-result')
+    await new Promise((resolve) => window.setTimeout(resolve, 3_000))
+    await advanceFromChallengeResponse(nextQuestion)
   }
 
   const submitAnswer = async (selectedIndex: number) => {
@@ -182,8 +202,10 @@ function App() {
         selected_index: selectedIndex,
       })
       setAnswerFeedback({ selectedIndex, correctIndex: data.correct_index })
-      await new Promise((resolve) => window.setTimeout(resolve, 4000))
-      await advanceFromChallengeResponse(data.next_question)
+      await showChallengeResult(
+        data.next_question,
+        selectedIndex === data.correct_index ? 'correct' : 'wrong',
+      )
     } catch (error) {
       setAnswerLocked(false)
       setStatusMessage(error instanceof Error ? error.message : 'Answer failed')
@@ -207,8 +229,7 @@ function App() {
         question_id: question.id,
       })
       setAnswerFeedback({ selectedIndex: null, correctIndex: data.correct_index })
-      await new Promise((resolve) => window.setTimeout(resolve, 4000))
-      await advanceFromChallengeResponse(data.next_question)
+      await showChallengeResult(data.next_question, 'no-answer')
     } catch (error) {
       setAnswerLocked(false)
       setStatusMessage(error instanceof Error ? error.message : 'No-answer submit failed')
@@ -372,6 +393,7 @@ function App() {
       setQuestion(data.first_question)
       challengeInputReadyAt.current = Date.now() + 500
       setAnswerFeedback(null)
+      setChallengeResult(null)
       setTimerActivatedQuestionId(null)
       setQuestionIndex(0)
       setAnswerLocked(false)
@@ -856,6 +878,14 @@ function App() {
           onAudioUnavailable={(questionId, reason) =>
             handleQuestionAudioUnavailable('challenge', challengeId, questionId, reason)}
           onSubmitAnswer={(selectedIndex) => void submitAnswer(selectedIndex)}
+        />
+      )}
+
+      {screen === 'challenge-result' && challengeResult && (
+        <ChallengeResultScreen
+          language={language}
+          outcome={challengeResult.outcome}
+          hasNextQuestion={challengeResult.hasNextQuestion}
         />
       )}
 

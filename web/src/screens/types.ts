@@ -13,6 +13,7 @@ export type Screen =
   | 'nickname-exit-confirm'
   | 'challenge-start'
   | 'challenge'
+  | 'challenge-result'
   | 'freeplay-start'
   | 'freeplay'
   | 'freeplay-result'
