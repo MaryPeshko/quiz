@@ -157,7 +157,6 @@ function App() {
         selected_index: selectedIndex,
       })
       setAnswerFeedback({ selectedIndex, correctIndex: data.correct_index })
-      setStatusMessage(data.is_correct ? (language === 'de' ? 'Richtig!' : 'Correct!') : (language === 'de' ? 'Falsch' : 'Wrong'))
       await new Promise((resolve) => window.setTimeout(resolve, 4000))
       await advanceFromChallengeResponse(data.next_question)
     } catch (error) {
@@ -171,7 +170,6 @@ function App() {
     if (!challengeId || !question || answerLocked) return
     if (question.media?.type === 'audio' && timerActivatedQuestionId !== question.id) return
     setAnswerLocked(true)
-    setStatusMessage(language === 'de' ? 'Keine Antwort' : 'No answer')
 
     try {
       const data = await apiPost<{
@@ -249,25 +247,25 @@ function App() {
         selectedIndex: data.selected_index,
         correctIndex: data.correct_index,
       })
-      setStatusMessage(data.is_correct
-        ? (language === 'de' ? 'Richtig!' : 'Correct!')
-        : (language === 'de' ? 'Falsch' : 'Wrong'))
       await new Promise((resolve) => window.setTimeout(resolve, 4000))
       setFreeplayResult(data)
       setStatusMessage('')
       setAnswerLocked(false)
       setScreen('freeplay-result')
     } catch (error) {
+      if (error instanceof Error && error.message === 'QUESTION_TIME_EXPIRED') {
+        await submitFreeplayNoAnswer(true)
+        return
+      }
       setAnswerLocked(false)
       setStatusMessage(error instanceof Error ? error.message : 'Answer failed')
     }
   }
 
-  const submitFreeplayNoAnswer = async () => {
-    if (!freeplayId || !freeplayQuestion || answerLocked) return
+  const submitFreeplayNoAnswer = async (answerAlreadyLocked = false) => {
+    if (!freeplayId || !freeplayQuestion || (answerLocked && !answerAlreadyLocked)) return
     if (freeplayQuestion.media?.type === 'audio' && timerActivatedQuestionId !== freeplayQuestion.id) return
     setAnswerLocked(true)
-    setStatusMessage(language === 'de' ? 'Keine Antwort' : 'No answer')
     try {
       const data = await apiPost<FreeplayResult & { accepted: boolean }>('/freeplay/no-answer', {
         freeplay_id: freeplayId,
