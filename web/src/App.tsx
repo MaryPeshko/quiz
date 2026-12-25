@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './styles/base.css'
 import './styles/shared-controls.css'
 import './styles/start.css'
@@ -82,6 +82,9 @@ function App() {
   const [answerFeedback, setAnswerFeedback] = useState<AnswerFeedback | null>(null)
   const [timerActivatedQuestionId, setTimerActivatedQuestionId] = useState<string | null>(null)
   const [pinReturnToStop, setPinReturnToStop] = useState(false)
+  const freeplayStartInputReadyAt = useRef(0)
+  const challengeInputReadyAt = useRef(0)
+  const freeplayInputReadyAt = useRef(0)
 
   useEffect(() => {
     void apiGet<{ challenge_enabled: boolean }>('/config')
@@ -96,6 +99,11 @@ function App() {
 
   // 3) Pure UI helpers and async actions (event handlers).
   const toggleLanguage = () => setLanguage((current) => (current === 'en' ? 'de' : 'en'))
+  const enterFreeplayStart = () => {
+    freeplayStartInputReadyAt.current = Date.now() + 500
+    setScreen('freeplay-start')
+  }
+  const isFreeplayStartInputReady = () => Date.now() >= freeplayStartInputReadyAt.current
 
   const loadLeaderboard = async () => {
     const response = await fetch(`${API}/leaderboard/local`)
@@ -128,6 +136,7 @@ function App() {
 
   const advanceFromChallengeResponse = async (nextQuestion: Question | null) => {
     if (nextQuestion) {
+      challengeInputReadyAt.current = Date.now() + 500
       setAnswerFeedback(null)
       setQuestion(nextQuestion)
       setQuestionIndex((current) => current + 1)
@@ -140,6 +149,7 @@ function App() {
   }
 
   const submitAnswer = async (selectedIndex: number) => {
+    if (Date.now() < challengeInputReadyAt.current) return
     if (!challengeId || !question || answerLocked) return
     if (question.media?.type === 'audio' && timerActivatedQuestionId !== question.id) return
     setAnswerLocked(true)
@@ -222,6 +232,7 @@ function App() {
       }
       setFreeplayQuestion(data.question)
       setFreeplayQuestionKey((key) => key + 1)
+      freeplayInputReadyAt.current = Date.now() + 500
       setAnswerFeedback(null)
       setTimerActivatedQuestionId(null)
       setFreeplayResult(null)
@@ -233,6 +244,7 @@ function App() {
   }
 
   const submitFreeplayAnswer = async (selectedIndex: number) => {
+    if (Date.now() < freeplayInputReadyAt.current) return
     if (!freeplayId || !freeplayQuestion || answerLocked) return
     if (freeplayQuestion.media?.type === 'audio' && timerActivatedQuestionId !== freeplayQuestion.id) return
     setAnswerLocked(true)
@@ -294,6 +306,7 @@ function App() {
       })
       setFreeplayQuestion(data.question)
       setFreeplayQuestionKey((key) => key + 1)
+      freeplayInputReadyAt.current = Date.now() + 500
       setAnswerFeedback(null)
       setTimerActivatedQuestionId(null)
       setFreeplayResult(null)
@@ -346,6 +359,7 @@ function App() {
       setChallengeId(data.challenge_id)
       setQuestionCount(data.questions_total)
       setQuestion(data.first_question)
+      challengeInputReadyAt.current = Date.now() + 500
       setAnswerFeedback(null)
       setTimerActivatedQuestionId(null)
       setQuestionIndex(0)
@@ -466,7 +480,7 @@ function App() {
     (input: LogicalInput) => {
       if (screen === 'start') {
         if (input === 'b1') {
-          setScreen('freeplay-start')
+          enterFreeplayStart()
           return
         }
         if (input === 'b2') {
@@ -540,6 +554,7 @@ function App() {
       }
 
       if (screen === 'freeplay-start') {
+        if (!isFreeplayStartInputReady()) return
         if (input === 'b1') void startFreeplay()
         if (input === 'b2') setScreen('start')
         return
@@ -690,7 +705,7 @@ function App() {
           language={language}
           heronFrame={heronFrame}
           statusMessage={statusMessage}
-          onFreePlay={() => setScreen('freeplay-start')}
+          onFreePlay={enterFreeplayStart}
           onChallenge={() => void openChallenge()}
           onToggleLanguage={toggleLanguage}
           onOpenLeaderboard={() => void openLeaderboard()}
@@ -792,8 +807,12 @@ function App() {
       {screen === 'freeplay-start' && (
         <FreeplayStartScreen
           language={language}
-          onStart={() => void startFreeplay()}
-          onStartScreen={() => setScreen('start')}
+          onStart={() => {
+            if (isFreeplayStartInputReady()) void startFreeplay()
+          }}
+          onStartScreen={() => {
+            if (isFreeplayStartInputReady()) setScreen('start')
+          }}
         />
       )}
 
