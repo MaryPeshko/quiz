@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import colorsys
 import threading
 import time
 from collections import deque
@@ -23,6 +22,13 @@ Color = tuple[int, int, int]
 IDLE_YELLOW: Color = scale_color((100, 255, 0))   # -> (16, 40, 0)
 WRONG_RED: Color = scale_color((0, 255, 0))       # -> (0, 40, 0)
 CORRECT_GREEN: Color = scale_color((255, 0, 0))   # -> (40, 0, 0)
+
+# The base colors for LED indices in modulo-3 groups 0, 1, and 2.
+_RAINBOW_COLORS: tuple[Color, Color, Color] = (
+    scale_color((0, 0, 255)),
+    scale_color((255, 0, 0)),
+    scale_color((0, 255, 0)),
+)
 
 
 @dataclass(frozen=True)
@@ -121,7 +127,7 @@ class Pi5NeoLEDAdapter:
     def _run(self) -> None:
         active: _Command | None = None
         deadline = 0.0
-        chase_index = 0
+        rainbow_phase = 0
         try:
             while True:
                 with self._condition:
@@ -140,9 +146,9 @@ class Pi5NeoLEDAdapter:
                             return
                         active = command
                         deadline = time.monotonic() + command.duration_s
-                        chase_index = 0
+                        rainbow_phase = 0
                         if command.effect == "rainbow":
-                            self._render_rainbow(chase_index)
+                            self._render_rainbow(rainbow_phase)
                         elif command.effect == "idle":
                             self._fill(IDLE_YELLOW)
                         elif command.effect == "correct":
@@ -165,18 +171,18 @@ class Pi5NeoLEDAdapter:
                         self._fill(IDLE_YELLOW)
                         self._update()
                         continue
-                    chase_index = (chase_index + 1) % self.LED_COUNT
-                    self._render_rainbow(chase_index)
+                    rainbow_phase = (rainbow_phase + 1) % 3
+                    self._render_rainbow(rainbow_phase)
                     self._update()
         except Exception as exc:
             self._startup_error = exc
             self._ready.set()
 
-    def _render_rainbow(self, position: int) -> None:
+    def _render_rainbow(self, phase: int) -> None:
         self._clear()
-        hue = (position / self.LED_COUNT) % 1.0
-        red, green, blue = colorsys.hsv_to_rgb(hue, 1.0, 1.0)
-        self._set_pixel(position, (int(red * 255), int(green * 255), int(blue * 255)))
+        for index in range(self.LED_COUNT):
+            color = _RAINBOW_COLORS[(index % 3 - phase) % 3]
+            self._set_pixel(index, color)
 
     def _fill(self, color: Color) -> None:
         assert self._driver is not None
