@@ -139,7 +139,7 @@ Hold M for 3 seconds on the start screen, then enter the PIN using the four answ
 - Project development and deployment examples use `etc/birdquiz/env.example`; they must never contain the real production PIN or cloud secrets.
 - The local copy of the environment file for the project may be stored at `etc/birdquiz/env`, but it must be excluded by `.gitignore` and never committed.
 - `/api/admin/*` is served only on loopback and requires successful server-side PIN verification. A browser-only PIN check is not sufficient.
-- Challenge availability is manually enabled/disabled from the start-screen Admin panel, persists in SQLite, and defaults to disabled on a new installation. The kiosk reads it from `GET /api/config`; the backend enforces it on every Challenge start. Free Play is unaffected.
+- Challenge availability is manually enabled/disabled only through the PIN-protected start-screen Admin panel. It is disabled automatically on every development or production server startup, even if it was enabled during a previous session. It remains enabled only until that server restarts or an admin disables it. The availability state is stored in SQLite for the current server session. The kiosk reads it from `GET /api/config`; the backend enforces it on every Challenge start. Free Play is unaffected.
 - Each availability change requires an active admin session and fresh PIN verification. Rate-limit failed attempts; never store or log PINs.
 - Stopping an active Challenge is a separate, PIN-protected action: it terminates that session without saving a result and does not change tournament availability.
 

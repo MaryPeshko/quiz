@@ -52,8 +52,9 @@ sudo install -d -o "$USER" -g "$(id -gn)" -m 0750 /var/lib/birdquiz
 
 ### Challenge tournament
 
+- **Startup state:** Challenge is disabled automatically whenever the development or production API starts. It can only be enabled again through the PIN-protected Admin menu.
 - **Set the PIN:** Set `BIRDQUIZ_ADMIN_PIN=1234` in `/etc/birdquiz/env` (production) or `etc/birdquiz/env` (development). Restrict the file with `chmod 600`; restart the API after changing it. Never commit the file.
-- **Enable/disable:** On the start screen, hold M for 3 seconds and enter the PIN. Choose Enable or Disable Challenge, then enter the PIN again to confirm.
+- **Enable/disable:** On the start screen, hold M for 3 seconds and enter the PIN. Choose Enable or Disable Challenge, then enter the PIN again to confirm. Restarting the API automatically disables Challenge again.
 
 ### Raspberry Pi / Linux development host
 

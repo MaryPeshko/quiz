@@ -130,6 +130,7 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         try:
+            repository.set_challenge_enabled(False)
             app.state.led.start()
             yield
         finally:

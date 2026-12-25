@@ -47,7 +47,7 @@ export function ChallengeStartScreen({ language, onStart, onStartScreen }: Chall
       </p>
       <h1 className="challenge-start-title">
         {language === 'de'
-          ? 'Bist du bereit herauszufinden, wie gut du dich mit Vögeln auskennst?'
+          ? 'Wie gut kennst du dich mit Vögeln aus? Finde es heraus!?'
           : 'Are you ready to find out how well you know birds?'}
       </h1>
       <div className="freeplay-start-actions">

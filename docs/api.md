@@ -335,7 +335,7 @@ Errors:
 ### `POST /api/challenges/start`
 
 Starts a Challenge and creates a server-owned run session.
-This endpoint returns `403 CHALLENGE_NOT_ACTIVE` while the tournament is disabled. The enabled state is persisted in SQLite and defaults to `false` on a new installation. Freeplay endpoints are not gated by this setting.
+This endpoint returns `403 CHALLENGE_NOT_ACTIVE` while the tournament is disabled. Challenge availability is reset to `false` during every API startup and can only be changed through the PIN-protected Admin availability endpoint. The state is stored in SQLite for the current server session. Freeplay endpoints are not gated by this setting.
 
 Request:
 
@@ -630,7 +630,7 @@ Failed attempts are rate-limited and recorded in the admin log.
 
 ### `GET /api/admin/challenge/availability`
 
-Returns the current persisted Challenge availability. Requires an active admin session.
+Returns the current Challenge availability for the current server session. It is reset to disabled at every API startup. Requires an active admin session.
 
 Response `200`:
 
