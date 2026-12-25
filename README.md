@@ -107,6 +107,25 @@ PYTHONPATH=src .venv/bin/python -m compileall -q src tests &&
 PYTHONPATH=src .venv/bin/python -m pytest -q
 ```
 
+## Free Play event log
+
+The backend appends one JSON object per line to `data/freeplay_events.jsonl`
+after each accepted answer or accepted timeout. Each event includes a UTC
+timestamp, session and question IDs, language, the selected answer's zero-based
+choice position and text, and its correctness. For timeouts, `answer_id`,
+`answer_text`, and `correct` are `null`. Rejected submissions are not recorded.
+The file is created automatically when the first event is recorded and can be read line-by-line by external analysis tools.
+
+## Challenge event log
+
+Challenge activity is appended to `data/challenge_events.jsonl`. The log
+contains one answer event and a cumulative session snapshot after each accepted
+answer or timeout. Records include the nickname, challenge/question IDs,
+selected and correct answer IDs/text, correctness, and answered question count.
+A final snapshot marks a session `completed` or `interrupted` (for example,
+`admin_stop`, `audio_unavailable`, or `server_shutdown`). Rejected answers are
+not recorded. The output path can be changed with `BIRDQUIZ_CHALLENGE_EVENTS_PATH`.
+
 CSP
 
 Set env value (optional):

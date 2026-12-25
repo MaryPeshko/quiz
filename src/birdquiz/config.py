@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     birdquiz_admin_pin: str = Field(min_length=4, max_length=4, pattern=r"^[0-9]{4}$")
     birdquiz_database_path: str = "data/birdquiz.sqlite3"
     birdquiz_csv_path: str = "data/leaderboard.csv"
+    birdquiz_freeplay_events_path: str = "data/freeplay_events.jsonl"
+    birdquiz_challenge_events_path: str = "data/challenge_events.jsonl"
     birdquiz_csp_mode: str | None = None
 
     @property
@@ -22,6 +24,14 @@ class Settings(BaseSettings):
         if self.app_env == "production":
             return Path("/var/lib/birdquiz/birdquiz.sqlite3")
         return Path(self.birdquiz_database_path)
+
+    @property
+    def freeplay_events_path(self) -> Path:
+        return Path(self.birdquiz_freeplay_events_path)
+
+    @property
+    def challenge_events_path(self) -> Path:
+        return Path(self.birdquiz_challenge_events_path)
 
     @property
     def csp_mode(self) -> Literal["strict", "relaxed", "off"]:

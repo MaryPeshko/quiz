@@ -30,6 +30,8 @@ from ..domain.freeplay import (
 from ..domain.questions import QuestionValidationError, load_questions
 from ..domain.scoring import AUDIO_LIMIT_MS, validate_nickname
 from ..persistence.database import Database
+from ..persistence.challenge_events import append_challenge_event
+from ..persistence.freeplay_events import append_freeplay_event
 from ..persistence.repository import LeaderboardRepository
 from ..hardware.ports import LEDPort
 from ..hardware.simulator import SimulatorLEDAdapter
@@ -134,6 +136,12 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
             app.state.led.start()
             yield
         finally:
+            for challenge in app.state.challenges.values():
+                record_challenge_session(
+                    challenge,
+                    status="interrupted",
+                    termination_reason="server_shutdown",
+                )
             app.state.led.close()
             database.close()
 
@@ -237,6 +245,98 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
             "correct_answer": result.correct_answer,
         }
 
+    def record_freeplay_event(session: Freeplay) -> None:
+        result = session.result
+        if result is None:
+            raise RuntimeError("Freeplay result is not available")
+        question = session.current_question
+        answers = question["translations"][session.language]["answers"]
+        selected_index = result.selected_index
+        append_freeplay_event(settings.freeplay_events_path, {
+            "schema_version": 1,
+            "event_id": str(uuid.uuid4()),
+            "timestamp_utc": utc_iso(),
+            "freeplay_id": session.freeplay_id,
+            "question_id": question["id"],
+            "language": session.language,
+            # answer_id is the zero-based choice position; it is null for a timeout.
+            "answer_id": selected_index,
+            "answer_text": answers[selected_index] if selected_index is not None else None,
+            "correct": result.is_correct if result.answered else None,
+            "correct_answer_id": result.correct_index,
+            "correct_answer": result.correct_answer,
+        })
+
+    def challenge_answer_payload(challenge: Challenge, answer) -> dict:
+        question = next(
+            question for question in challenge.questions
+            if question["id"] == answer.question_id
+        )
+        locale = question["translations"][challenge.language]
+        selected_index = answer.selected_index
+        return {
+            "question_id": answer.question_id,
+            "answer_id": selected_index if selected_index >= 0 else None,
+            "answer_text": locale["answers"][selected_index] if selected_index >= 0 else None,
+            "answered": selected_index >= 0,
+            "correct_answer_id": answer.correct_index,
+            "correct_answer": locale["answers"][answer.correct_index],
+            "correct": answer.is_correct,
+        }
+
+    def challenge_snapshot(
+        challenge: Challenge,
+        *,
+        status: str,
+        termination_reason: str | None = None,
+    ) -> dict:
+        per_question = [challenge_answer_payload(challenge, answer) for answer in challenge.answers]
+        return {
+            "event_id": str(uuid.uuid4()),
+            "timestamp_utc": utc_iso(),
+            "event_type": "session_snapshot",
+            "status": status,
+            "termination_reason": termination_reason,
+            "challenge_id": challenge.challenge_id,
+            "nickname": challenge.nickname,
+            "questions_answered": len(challenge.answers),
+            "current_question_id": (
+                None if challenge.finished()
+                else challenge.questions[challenge.current_index]["id"]
+            ),
+            "per_question": per_question,
+        }
+
+    def write_challenge_event(event: dict) -> None:
+        try:
+            append_challenge_event(settings.challenge_events_path, event)
+        except OSError:
+            logger.exception("Could not write challenge event to %s", settings.challenge_events_path)
+
+    def record_challenge_session(
+        challenge: Challenge,
+        *,
+        status: str,
+        termination_reason: str | None = None,
+    ) -> None:
+        write_challenge_event(challenge_snapshot(
+            challenge,
+            status=status,
+            termination_reason=termination_reason,
+        ))
+
+    def record_challenge_answer(challenge: Challenge, answer) -> None:
+        event = {
+            "event_id": str(uuid.uuid4()),
+            "timestamp_utc": utc_iso(),
+            "event_type": "answer",
+            "challenge_id": challenge.challenge_id,
+            "nickname": challenge.nickname,
+            **challenge_answer_payload(challenge, answer),
+        }
+        write_challenge_event(event)
+        record_challenge_session(challenge, status="in_progress")
+
     @app.exception_handler(RequestValidationError)
     async def validation_handler(request: Request, exc: RequestValidationError):
         return error_response(400, "INVALID_REQUEST", "Request validation failed")
@@ -271,6 +371,11 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
                 challenge is not None
                 and challenge.questions[challenge.current_index]["id"] == body.question_id
             ):
+                record_challenge_session(
+                    challenge,
+                    status="interrupted",
+                    termination_reason="audio_unavailable",
+                )
                 app.state.challenges.pop(body.session_id, None)
         elif body.screen == "freeplay" and body.session_id:
             session = get_freeplay(body.session_id)
@@ -366,6 +471,7 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
             return error_response(409, "QUESTION_TIMER_NOT_STARTED", str(exc))
         except QuestionTimeExpired as exc:
             return error_response(409, "QUESTION_TIME_EXPIRED", str(exc))
+        record_freeplay_event(session)
         if result.is_correct:
             app.state.led.correct()
         else:
@@ -389,6 +495,7 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
             return error_response(409, "QUESTION_TIMER_NOT_STARTED", str(exc))
         except QuestionTimeNotExpired as exc:
             return error_response(409, "QUESTION_TIME_NOT_EXPIRED", str(exc))
+        record_freeplay_event(session)
         app.state.led.wrong()
         return {"accepted": True, **freeplay_result_payload(session)}
 
@@ -431,6 +538,7 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
         challenge = Challenge(body.nickname, questions, body.language)
         challenge.start_current_question()
         app.state.challenges[challenge.challenge_id] = challenge
+        record_challenge_session(challenge, status="in_progress")
         return {
             "accepted": True,
             "challenge_id": challenge.challenge_id,
@@ -450,6 +558,7 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
         except (ValueError, RuntimeError) as exc:
             code = "QUESTION_NOT_ACTIVE" if "question_id" in str(exc) else "ANSWER_OUT_OF_RANGE"
             return error_response(400, code, str(exc))
+        record_challenge_answer(challenge, record)
         if record.is_correct:
             if challenge.streak >= 3:
                 app.state.led.rainbow()
@@ -483,6 +592,7 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
         except RuntimeError as exc:
             return error_response(409, "QUESTION_TIMER_NOT_STARTED", str(exc))
 
+        record_challenge_answer(challenge, record)
         app.state.led.wrong()
 
         next_question = None
@@ -512,6 +622,11 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
             repository.save_run(payload)
         except (sqlite3.IntegrityError, ValueError) as exc:
             return error_response(409, "NICKNAME_ALREADY_USED", str(exc))
+        record_challenge_session(
+            challenge,
+            status="completed",
+            termination_reason="completed",
+        )
         placement = repository.placement(run_id)
         app.state.challenges.pop(body.challenge_id, None)
         if 1 <= placement <= 10:
@@ -579,7 +694,12 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
         if body.challenge_id not in app.state.challenges:
             repository.log_admin("challenge_stop", False, "active_challenge_not_found")
             return error_response(404, "ACTIVE_CHALLENGE_NOT_FOUND", "Active challenge was not found")
-        app.state.challenges.pop(body.challenge_id)
+        challenge = app.state.challenges.pop(body.challenge_id)
+        record_challenge_session(
+            challenge,
+            status="interrupted",
+            termination_reason="admin_stop",
+        )
         repository.log_admin("challenge_stop", True, None)
         return {
             "accepted": True,

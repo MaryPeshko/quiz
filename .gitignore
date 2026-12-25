@@ -29,3 +29,5 @@ assets/freeplay/**
 assets/animation/**
 data/leaderboard.csv
 data/birdquiz.sqlite3
+data/freeplay_events.jsonl
+data/challenge_events.jsonl

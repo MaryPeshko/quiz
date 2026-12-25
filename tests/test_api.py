@@ -1,6 +1,8 @@
 import importlib
+import json
 import secrets
 import os
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -25,6 +27,8 @@ def isolated_app(tmp_path):
         app_env="development",
         birdquiz_database_path=str(tmp_path / "test.sqlite3"),
         birdquiz_csv_path=str(tmp_path / "leaderboard.csv"),
+        birdquiz_freeplay_events_path=str(tmp_path / "freeplay_events.jsonl"),
+        birdquiz_challenge_events_path=str(tmp_path / "challenge_events.jsonl"),
     ))
 
 
@@ -141,6 +145,199 @@ def test_challenge_start_answer_and_finish(tmp_path, admin_pin_env):
         assert finished.json()["total_score"] <= 4000
 
 
+def test_challenge_event_log_keeps_partial_session_when_admin_stops(tmp_path, admin_pin_env):
+    app = isolated_app(tmp_path)
+    with TestClient(app) as client:
+        client.post("/api/admin/login", json={"pin": admin_pin_env})
+        enabled = client.post("/api/admin/challenge/availability", json={
+            "enabled": True,
+            "pin": admin_pin_env,
+        })
+        assert enabled.status_code == 200
+
+        started = client.post("/api/challenges/start", json={
+            "nickname": "peter",
+            "language": "en",
+        })
+        assert started.status_code == 200
+        challenge_id = started.json()["challenge_id"]
+        challenge = app.state.challenges[challenge_id]
+        question = challenge.questions[challenge.current_index]
+        events_path = tmp_path / "challenge_events.jsonl"
+        events = [json.loads(line) for line in events_path.read_text(encoding="utf-8").splitlines()]
+        assert len(events) == 1
+        assert events[0]["event_type"] == "session_snapshot"
+        assert events[0]["nickname"] == "peter"
+        assert events[0]["per_question"] == []
+
+        rejected = client.post("/api/challenges/answer", json={
+            "challenge_id": challenge_id,
+            "question_id": "not-the-active-question",
+            "selected_index": 0,
+        })
+        assert rejected.status_code == 400
+        assert len(events_path.read_text(encoding="utf-8").splitlines()) == 1
+
+        challenge.question_started_ns = time.monotonic_ns() - 1_000_000
+        answered = client.post("/api/challenges/answer", json={
+            "challenge_id": challenge_id,
+            "question_id": question["id"],
+            "selected_index": 0,
+        })
+        assert answered.status_code == 200
+
+        stopped = client.post("/api/admin/challenge/stop", json={
+            "confirm": True,
+            "challenge_id": challenge_id,
+        })
+        assert stopped.status_code == 200
+
+    events = [json.loads(line) for line in events_path.read_text(encoding="utf-8").splitlines()]
+    assert [event["event_type"] for event in events] == [
+        "session_snapshot",
+        "answer",
+        "session_snapshot",
+        "session_snapshot",
+    ]
+    answer_event = events[1]
+    assert answer_event["challenge_id"] == challenge_id
+    assert answer_event["nickname"] == "peter"
+    assert answer_event["question_id"] == question["id"]
+    assert answer_event["answer_id"] == 0
+    assert answer_event["answered"] is True
+    assert isinstance(answer_event["correct"], bool)
+
+    snapshot = events[-1]
+    assert snapshot["status"] == "interrupted"
+    assert snapshot["termination_reason"] == "admin_stop"
+    assert snapshot["nickname"] == "peter"
+    assert snapshot["questions_answered"] == 1
+    assert snapshot["per_question"][0]["question_id"] == question["id"]
+    assert_simplified_challenge_event(snapshot)
+    assert_simplified_challenge_event(answer_event)
+
+
+def test_challenge_event_log_marks_completed_session(tmp_path, admin_pin_env):
+    app = isolated_app(tmp_path)
+    with TestClient(app) as client:
+        client.post("/api/admin/login", json={"pin": admin_pin_env})
+        enabled = client.post("/api/admin/challenge/availability", json={
+            "enabled": True,
+            "pin": admin_pin_env,
+        })
+        assert enabled.status_code == 200
+
+        started = client.post("/api/challenges/start", json={
+            "nickname": "peter",
+            "language": "de",
+        })
+        challenge_id = started.json()["challenge_id"]
+        challenge = app.state.challenges[challenge_id]
+        for _ in challenge.questions:
+            question = challenge.questions[challenge.current_index]
+            challenge.question_started_ns = time.monotonic_ns() - 1_000_000
+            answered = client.post("/api/challenges/answer", json={
+                "challenge_id": challenge_id,
+                "question_id": question["id"],
+                "selected_index": 0,
+            })
+            assert answered.status_code == 200
+
+        finished = client.post("/api/challenges/finish", json={"challenge_id": challenge_id})
+        assert finished.status_code == 200
+
+    events = [
+        json.loads(line)
+        for line in (tmp_path / "challenge_events.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    snapshot = events[-1]
+    assert snapshot["event_type"] == "session_snapshot"
+    assert snapshot["status"] == "completed"
+    assert snapshot["termination_reason"] == "completed"
+    assert snapshot["nickname"] == "peter"
+    assert snapshot["questions_answered"] == len(snapshot["per_question"])
+    assert_simplified_challenge_event(snapshot)
+
+
+def assert_simplified_challenge_event(event):
+    removed_fields = {
+        "schema_version",
+        "run_id",
+        "language",
+        "started_at_utc",
+        "finished_at_utc",
+        "questions_total",
+        "total_correct",
+        "total_score",
+        "prompt",
+        "answer_choices",
+        "elapsed_ms",
+        "score",
+    }
+    assert removed_fields.isdisjoint(event)
+    for answer in event.get("per_question", []):
+        assert removed_fields.isdisjoint(answer)
+
+
+def test_challenge_event_log_records_audio_failure_interruption(tmp_path, admin_pin_env):
+    app = isolated_app(tmp_path)
+    with TestClient(app) as client:
+        client.post("/api/admin/login", json={"pin": admin_pin_env})
+        client.post("/api/admin/challenge/availability", json={
+            "enabled": True,
+            "pin": admin_pin_env,
+        })
+        started = client.post("/api/challenges/start", json={
+            "nickname": "peter",
+            "language": "en",
+        })
+        challenge_id = started.json()["challenge_id"]
+        question_id = app.state.challenges[challenge_id].questions[0]["id"]
+        failed = client.post("/api/client-errors/audio", json={
+            "screen": "challenge",
+            "question_id": question_id,
+            "session_id": challenge_id,
+            "reason": "load_error",
+        })
+        assert failed.status_code == 200
+
+    events = [
+        json.loads(line)
+        for line in (tmp_path / "challenge_events.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    snapshot = events[-1]
+    assert snapshot["status"] == "interrupted"
+    assert snapshot["termination_reason"] == "audio_unavailable"
+    assert snapshot["questions_answered"] == 0
+    assert snapshot["nickname"] == "peter"
+    assert_simplified_challenge_event(snapshot)
+
+
+def test_challenge_event_log_snapshots_session_on_server_shutdown(tmp_path, admin_pin_env):
+    app = isolated_app(tmp_path)
+    with TestClient(app) as client:
+        client.post("/api/admin/login", json={"pin": admin_pin_env})
+        client.post("/api/admin/challenge/availability", json={
+            "enabled": True,
+            "pin": admin_pin_env,
+        })
+        started = client.post("/api/challenges/start", json={
+            "nickname": "peter",
+            "language": "en",
+        })
+        assert started.status_code == 200
+
+    events = [
+        json.loads(line)
+        for line in (tmp_path / "challenge_events.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert events[-1]["status"] == "interrupted"
+    assert events[-1]["termination_reason"] == "server_shutdown"
+    assert events[-1]["questions_answered"] == 0
+    assert events[-1]["nickname"] == "peter"
+    assert_simplified_challenge_event(events[-1])
+
+
 def test_freeplay_reentry_advances_completed_question_without_persistence(tmp_path, monkeypatch):
     app = isolated_app(tmp_path)
     monkeypatch.setattr("birdquiz.domain.freeplay.random.shuffle", lambda deck: None)
@@ -187,6 +384,103 @@ def test_freeplay_reentry_advances_completed_question_without_persistence(tmp_pa
         assert app.state.database.connection.execute("SELECT COUNT(*) FROM upload_queue").fetchone()[0] == 0
 
 
+def test_freeplay_event_log_records_only_accepted_answers(tmp_path, monkeypatch):
+    app = isolated_app(tmp_path)
+    monkeypatch.setattr("birdquiz.domain.freeplay.random.shuffle", lambda deck: None)
+    with TestClient(app) as client:
+        started = client.post("/api/freeplay/start", json={"language": "en"})
+        session = app.state.freeplay_session
+        question = session.current_question
+        locale = question["translations"]["en"]
+        correct_index = locale["answers"].index(locale["correct_answer"])
+        selected_index = (correct_index + 1) % len(locale["answers"])
+        if question["media"]:
+            client.post("/api/freeplay/timer/start", json={
+                "freeplay_id": started.json()["freeplay_id"],
+                "question_id": question["id"],
+            })
+
+        rejected = client.post("/api/freeplay/answer", json={
+            "freeplay_id": started.json()["freeplay_id"],
+            "question_id": "not-the-active-question",
+            "selected_index": selected_index,
+        })
+        assert rejected.status_code == 400
+        assert not (tmp_path / "freeplay_events.jsonl").exists()
+
+        accepted = client.post("/api/freeplay/answer", json={
+            "freeplay_id": started.json()["freeplay_id"],
+            "question_id": question["id"],
+            "selected_index": selected_index,
+        })
+        assert accepted.status_code == 200
+
+    events = [
+        json.loads(line)
+        for line in (tmp_path / "freeplay_events.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert len(events) == 1
+    event = events[0]
+    assert event["schema_version"] == 1
+    assert event["timestamp_utc"].endswith("+00:00")
+    assert event["freeplay_id"] == started.json()["freeplay_id"]
+    assert event["question_id"] == question["id"]
+    assert event["language"] == "en"
+    assert event["answer_id"] == selected_index
+    assert event["answer_text"] == locale["answers"][selected_index]
+    assert event["correct"] is False
+    assert event["correct_answer_id"] == correct_index
+    assert event["correct_answer"] == locale["correct_answer"]
+
+
+def test_freeplay_timeout_event_has_null_correctness(tmp_path, monkeypatch):
+    app = isolated_app(tmp_path)
+    audio_index = next(
+        index
+        for index, question in enumerate(app.state.freeplay_questions)
+        if question["media"] and question["media"]["type"] == "audio"
+    )
+    deck_order = [audio_index] + [
+        index for index in range(len(app.state.freeplay_questions)) if index != audio_index
+    ]
+    monkeypatch.setattr(
+        "birdquiz.domain.freeplay.random.shuffle",
+        lambda deck: deck.__setitem__(slice(None), deck_order),
+    )
+    with TestClient(app) as client:
+        started = client.post("/api/freeplay/start", json={"language": "en"})
+        session = app.state.freeplay_session
+        question = session.current_question
+        freeplay_id = started.json()["freeplay_id"]
+        timer = client.post("/api/freeplay/timer/start", json={
+            "freeplay_id": freeplay_id,
+            "question_id": question["id"],
+        })
+        assert timer.status_code == 200
+
+        rejected = client.post("/api/freeplay/no-answer", json={
+            "freeplay_id": freeplay_id,
+            "question_id": question["id"],
+        })
+        assert rejected.status_code == 409
+        assert not (tmp_path / "freeplay_events.jsonl").exists()
+
+        session.question_started_ns -= 13_000_000_000
+        accepted = client.post("/api/freeplay/no-answer", json={
+            "freeplay_id": freeplay_id,
+            "question_id": question["id"],
+        })
+        assert accepted.status_code == 200
+
+    event = json.loads((tmp_path / "freeplay_events.jsonl").read_text(encoding="utf-8"))
+    assert event["freeplay_id"] == freeplay_id
+    assert event["question_id"] == question["id"]
+    assert event["answer_id"] is None
+    assert event["answer_text"] is None
+    assert event["correct"] is None
+    assert event["correct_answer_id"] == accepted.json()["correct_index"]
+
+
 def test_freeplay_timeout_and_audio_timer(tmp_path, monkeypatch):
     app = isolated_app(tmp_path)
     monkeypatch.setattr(
@@ -197,6 +491,7 @@ def test_freeplay_timeout_and_audio_timer(tmp_path, monkeypatch):
         started = client.post("/api/freeplay/start", json={"language": "de"})
         freeplay_id = started.json()["freeplay_id"]
         question = started.json()["question"]
+        session = app.state.freeplay_session
         assert question["media"]["type"] == "audio"
 
         timer = client.post("/api/freeplay/timer/start", json={
