@@ -144,7 +144,7 @@ Freeplay uses `data/freeplay_questions.json`. Its question IDs use the `freeplay
 
 The backend holds one transient Freeplay session in memory. It selects questions randomly without replacement until the pool is exhausted, then shuffles a new cycle. Returning to the start screen does not discard the session; entering Freeplay again resumes the deck. Any question already answered or timed out counts as passed: if its feedback choice was abandoned by returning to the start screen or by the 15-second inactivity timeout, the next Freeplay start advances to the following question. A process restart may discard the session and create a new one on the next entry.
 
-Freeplay never writes a run, score, nickname, leaderboard record, upload queue item, or session/timing data to SQLite. Correct-answer feedback is returned only by Freeplay endpoints; Challenge responses continue to withhold correct answers.
+Freeplay never writes a run, score, nickname, leaderboard record, upload queue item, or session/timing data to SQLite. Freeplay and Challenge answer/no-answer responses return the correct option index for post-submission feedback. Challenge question payloads continue to withhold correct answers before a terminal answer event.
 
 Question timing uses the same authoritative backend monotonic clock and limits as Challenge: 10,000 ms for images, and 12,000 ms for audio. The backend starts an image timer when the question is issued. For audio, React starts playback and calls the Freeplay timer-start endpoint only after successful playback; the backend starts the timer then. Replay does not restart it. React displays the countdown and submits the answer or no-answer event; the backend validates elapsed time and determines correctness.
 
@@ -232,6 +232,7 @@ Success response:
   "answered": true,
   "selected_index": 3,
   "is_correct": true,
+  "correct_index": 3,
   "correct_answer": "Great Tit"
 }
 ```
@@ -257,6 +258,7 @@ Success response:
   "answered": false,
   "selected_index": null,
   "is_correct": false,
+  "correct_index": 3,
   "correct_answer": "Great Tit"
 }
 ```
@@ -429,6 +431,7 @@ Response `200`:
 {
   "accepted": true,
   "awarded_score": 0,
+  "correct_index": 3,
   "next_question": {
     "id": "challenge-002",
     "position": 2,
@@ -484,6 +487,7 @@ Response `200`:
 {
   "accepted": true,
   "is_correct": true,
+  "correct_index": 3,
   "awarded_score": 920,
   "next_question": {
     "id": "challenge-002",
@@ -504,7 +508,7 @@ Response `200`:
 
 For the final question, `next_question` is `null`.
 
-The backend does not expose `correct_index` in this response.
+`correct_index` identifies the correct option in the active question's localized `answers` array. It is exposed only after the answer has been accepted.
 
 Errors:
 

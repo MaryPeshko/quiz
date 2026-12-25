@@ -26,7 +26,7 @@ import { LeaderboardScreen } from './screens/LeaderboardScreen'
 import { ResultScreen } from './screens/ResultScreen'
 import { StopConfirmScreen } from './screens/StopConfirmScreen'
 import { AboutChallengeScreen } from './screens/AboutChallengeScreen'
-import type { AudioFailureReason, FreeplayResult, Language, LeaderboardRecord, Question, Result, Screen } from './screens/types'
+import type { AnswerFeedback, AudioFailureReason, FreeplayResult, Language, LeaderboardRecord, Question, Result, Screen } from './screens/types'
 
 const API = '/api'
 const LETTER_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']
@@ -74,12 +74,12 @@ function App() {
   const [question, setQuestion] = useState<Question | null>(null)
   const [questionIndex, setQuestionIndex] = useState(0)
   const [questionCount, setQuestionCount] = useState(0)
-  const [answerIndex, setAnswerIndex] = useState(0)
   const [result, setResult] = useState<Result | null>(null)
   const [leaderboard, setLeaderboard] = useState<LeaderboardRecord[]>([])
   const [statusMessage, setStatusMessage] = useState('')
   const [heronFrame, setHeronFrame] = useState(0)
   const [answerLocked, setAnswerLocked] = useState(false)
+  const [answerFeedback, setAnswerFeedback] = useState<AnswerFeedback | null>(null)
   const [timerActivatedQuestionId, setTimerActivatedQuestionId] = useState<string | null>(null)
   const [pinReturnToStop, setPinReturnToStop] = useState(false)
 
@@ -128,9 +128,9 @@ function App() {
 
   const advanceFromChallengeResponse = async (nextQuestion: Question | null) => {
     if (nextQuestion) {
+      setAnswerFeedback(null)
       setQuestion(nextQuestion)
       setQuestionIndex((current) => current + 1)
-      setAnswerIndex(0)
       setStatusMessage('')
       setAnswerLocked(false)
       return
@@ -148,6 +148,7 @@ function App() {
       const data = await apiPost<{
         accepted: boolean
         is_correct: boolean
+        correct_index: number
         awarded_score: number
         next_question: Question | null
       }>('/challenges/answer', {
@@ -155,6 +156,7 @@ function App() {
         question_id: question.id,
         selected_index: selectedIndex,
       })
+      setAnswerFeedback({ selectedIndex, correctIndex: data.correct_index })
       setStatusMessage(data.is_correct ? (language === 'de' ? 'Richtig!' : 'Correct!') : (language === 'de' ? 'Falsch' : 'Wrong'))
       await new Promise((resolve) => window.setTimeout(resolve, 4000))
       await advanceFromChallengeResponse(data.next_question)
@@ -174,12 +176,14 @@ function App() {
     try {
       const data = await apiPost<{
         accepted: boolean
+        correct_index: number
         awarded_score: number
         next_question: Question | null
       }>('/challenges/no-answer', {
         challenge_id: challengeId,
         question_id: question.id,
       })
+      setAnswerFeedback({ selectedIndex: null, correctIndex: data.correct_index })
       await new Promise((resolve) => window.setTimeout(resolve, 4000))
       await advanceFromChallengeResponse(data.next_question)
     } catch (error) {
@@ -211,6 +215,7 @@ function App() {
       }>('/freeplay/start', { language })
       setFreeplayId(data.freeplay_id)
       if (data.status === 'awaiting_choice' && data.result) {
+        setAnswerFeedback(null)
         setFreeplayQuestion(data.question)
         setFreeplayQuestionKey((key) => key + 1)
         setFreeplayResult(data.result)
@@ -219,9 +224,9 @@ function App() {
       }
       setFreeplayQuestion(data.question)
       setFreeplayQuestionKey((key) => key + 1)
+      setAnswerFeedback(null)
       setTimerActivatedQuestionId(null)
       setFreeplayResult(null)
-      setAnswerIndex(0)
       setAnswerLocked(false)
       setScreen('freeplay')
     } catch (error) {
@@ -239,6 +244,10 @@ function App() {
         freeplay_id: freeplayId,
         question_id: freeplayQuestion.id,
         selected_index: selectedIndex,
+      })
+      setAnswerFeedback({
+        selectedIndex: data.selected_index,
+        correctIndex: data.correct_index,
       })
       setStatusMessage(data.is_correct
         ? (language === 'de' ? 'Richtig!' : 'Correct!')
@@ -264,6 +273,10 @@ function App() {
         freeplay_id: freeplayId,
         question_id: freeplayQuestion.id,
       })
+      setAnswerFeedback({
+        selectedIndex: data.selected_index,
+        correctIndex: data.correct_index,
+      })
       await new Promise((resolve) => window.setTimeout(resolve, 4000))
       setFreeplayResult(data)
       setStatusMessage('')
@@ -283,9 +296,9 @@ function App() {
       })
       setFreeplayQuestion(data.question)
       setFreeplayQuestionKey((key) => key + 1)
+      setAnswerFeedback(null)
       setTimerActivatedQuestionId(null)
       setFreeplayResult(null)
-      setAnswerIndex(0)
       setAnswerLocked(false)
       setStatusMessage('')
       setScreen('freeplay')
@@ -335,9 +348,9 @@ function App() {
       setChallengeId(data.challenge_id)
       setQuestionCount(data.questions_total)
       setQuestion(data.first_question)
+      setAnswerFeedback(null)
       setTimerActivatedQuestionId(null)
       setQuestionIndex(0)
-      setAnswerIndex(0)
       setAnswerLocked(false)
       setScreen('challenge')
     } catch (error) {
@@ -525,8 +538,6 @@ function App() {
         if (input === 'b2') void submitAnswer(1)
         if (input === 'b3') void submitAnswer(2)
         if (input === 'b4') void submitAnswer(3)
-        if (input === 'up') setAnswerIndex((i) => (i - 1 + 4) % 4)
-        if (input === 'down') setAnswerIndex((i) => (i + 1) % 4)
         return
       }
 
@@ -541,8 +552,6 @@ function App() {
         if (input === 'b2') void submitFreeplayAnswer(1)
         if (input === 'b3') void submitFreeplayAnswer(2)
         if (input === 'b4') void submitFreeplayAnswer(3)
-        if (input === 'up') setAnswerIndex((i) => (i - 1 + 4) % 4)
-        if (input === 'down') setAnswerIndex((i) => (i + 1) % 4)
         return
       }
 
@@ -766,8 +775,8 @@ function App() {
           question={question}
           questionIndex={questionIndex}
           questionCount={questionCount}
-          answerIndex={answerIndex}
           answerLocked={answerLocked}
+          answerFeedback={answerFeedback}
           statusMessage={statusMessage}
           onStartAudioTimer={async (challengeId, questionId) => {
             await apiPost('/challenges/timer/start', {
@@ -796,8 +805,8 @@ function App() {
           language={language}
           question={freeplayQuestion}
           questionKey={freeplayQuestionKey}
-          answerIndex={answerIndex}
           answerLocked={answerLocked}
+          answerFeedback={answerFeedback}
           statusMessage={statusMessage}
           onStartAudioTimer={async (questionId) => {
             if (!freeplayId) throw new Error('FREEPLAY_SESSION_NOT_FOUND')

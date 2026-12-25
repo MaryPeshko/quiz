@@ -91,8 +91,19 @@ def test_challenge_start_answer_and_finish(tmp_path, admin_pin_env):
         assert started.status_code == 200
         challenge_id = started.json()["challenge_id"]
 
+        challenge = app.state.challenges[challenge_id]
+        first_locale = challenge.questions[challenge.current_index]["translations"]["en"]
+        challenge.question_started_ns -= 11_000_000_000
+        timed_out = client.post("/api/challenges/no-answer", json={
+            "challenge_id": challenge_id,
+            "question_id": "challenge-001",
+        })
+        assert timed_out.status_code == 200
+        assert timed_out.json()["correct_index"] == first_locale["answers"].index(
+            first_locale["correct_answer"]
+        )
+
         answers = [
-            ("challenge-001", 3),
             ("challenge-002", 3),
             ("challenge-003", 3),
             ("challenge-004", 3),
@@ -112,16 +123,21 @@ def test_challenge_start_answer_and_finish(tmp_path, admin_pin_env):
                 assert repeated.status_code == 200
                 assert repeated.json()["timer_started"] is False
 
+            challenge = app.state.challenges[challenge_id]
+            locale = challenge.questions[challenge.current_index]["translations"]["en"]
             answered = client.post("/api/challenges/answer", json={
                 "challenge_id": challenge_id,
                 "question_id": question_id,
                 "selected_index": selected_index,
             })
             assert answered.status_code == 200
+            assert answered.json()["correct_index"] == locale["answers"].index(
+                locale["correct_answer"]
+            )
 
         finished = client.post("/api/challenges/finish", json={"challenge_id": challenge_id})
         assert finished.status_code == 200
-        assert finished.json()["total_correct"] == 4
+        assert finished.json()["total_correct"] == 3
         assert finished.json()["total_score"] <= 4000
 
 
@@ -153,6 +169,7 @@ def test_freeplay_reentry_advances_completed_question_without_persistence(tmp_pa
         })
         assert answered.status_code == 200
         assert answered.json()["is_correct"] is True
+        assert answered.json()["correct_index"] == correct_index
         assert answered.json()["correct_answer"] == locale["correct_answer"]
         assert "awarded_score" not in answered.json()
 
@@ -208,6 +225,10 @@ def test_freeplay_timeout_and_audio_timer(tmp_path, monkeypatch):
         })
         assert expired.status_code == 200
         assert expired.json()["answered"] is False
+        correct_index = session.current_question["translations"]["de"]["answers"].index(
+            session.current_question["translations"]["de"]["correct_answer"]
+        )
+        assert expired.json()["correct_index"] == correct_index
         assert expired.json()["correct_answer"] == "Stockente"
 
         reentered = client.post("/api/freeplay/start", json={"language": "de"})

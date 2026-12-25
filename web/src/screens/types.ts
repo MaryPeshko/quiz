@@ -31,10 +31,16 @@ export type Question = {
   answers: string[]
 }
 
+export type AnswerFeedback = {
+  selectedIndex: number | null
+  correctIndex: number
+}
+
 export type FreeplayResult = {
   answered: boolean
   selected_index: number | null
   is_correct: boolean
+  correct_index: number
   correct_answer: string
 }
 

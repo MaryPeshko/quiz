@@ -137,6 +137,9 @@ def test_freeplay_timer_deadline_and_single_terminal_event():
     result = freeplay.submit_no_answer(question_id)
     assert result.answered is False
     assert result.selected_index is None
+    assert result.correct_index == freeplay.current_question["translations"]["en"]["answers"].index(
+        result.correct_answer
+    )
     assert result.correct_answer == freeplay.current_question["translations"]["en"]["correct_answer"]
 
     with pytest.raises(QuestionAlreadyCompleted):

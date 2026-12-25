@@ -38,6 +38,22 @@
 
 .answer-grid button { padding: 18px; }
 
+.answer-grid button.answer-correct,
+.answer-grid button.answer-correct:disabled {
+  background: #278a45;
+  color: #fff;
+  opacity: 1;
+}
+
+.answer-grid button.answer-wrong,
+.answer-grid button.answer-wrong:disabled {
+  background: #c93636;
+  color: #fff;
+  opacity: 1;
+}
+
+.answer-grid button:disabled { cursor: default; }
+
 .answer-grid button span {
   display: inline-block;
   margin-right: 10px;

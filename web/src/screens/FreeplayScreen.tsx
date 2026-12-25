@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import type { AudioFailureReason, Language, Question } from './types'
+import type { AnswerFeedback, AudioFailureReason, Language, Question } from './types'
 
 interface FreeplayScreenProps {
   language: Language
   question: Question
   questionKey: number
-  answerIndex: number
   answerLocked: boolean
+  answerFeedback: AnswerFeedback | null
   statusMessage: string
   onStartAudioTimer: (questionId: string) => Promise<void>
   onTimerActivated: (questionId: string) => void
@@ -19,8 +19,8 @@ export function FreeplayScreen({
   language,
   question,
   questionKey,
-  answerIndex,
   answerLocked,
+  answerFeedback,
   statusMessage,
   onStartAudioTimer,
   onTimerActivated,
@@ -153,7 +153,11 @@ export function FreeplayScreen({
         {question.answers.map((answer, index) => (
           <button
             key={`${question.id}-${index}`}
-            className={answerIndex === index ? 'selected' : ''}
+            className={answerFeedback?.correctIndex === index
+              ? 'answer-correct'
+              : answerFeedback?.selectedIndex === index
+                ? 'answer-wrong'
+                : ''}
             onClick={() => onSubmitAnswer(index)}
             disabled={answerLocked || !!audioError || (isAudio && !timerActive)}
           >{answer}</button>

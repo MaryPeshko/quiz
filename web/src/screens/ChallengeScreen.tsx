@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { AudioFailureReason, Language, Question } from './types'
+import type { AnswerFeedback, AudioFailureReason, Language, Question } from './types'
 
 interface ChallengeScreenProps {
   language: Language
@@ -7,8 +7,8 @@ interface ChallengeScreenProps {
   question: Question
   questionIndex: number
   questionCount: number
-  answerIndex: number
   answerLocked: boolean
+  answerFeedback: AnswerFeedback | null
   statusMessage: string
   // it's a callback prop and a function
   onStartAudioTimer: (
@@ -23,8 +23,8 @@ export function ChallengeScreen({
   language,
   challengeId,
   question,
-  answerIndex,
   answerLocked,
+  answerFeedback,
   statusMessage,
   onStartAudioTimer,
   onTimerActivated,
@@ -143,7 +143,11 @@ export function ChallengeScreen({
         {question.answers.map((answer, index) => (
           <button
             key={answer}
-            className={answerIndex === index ? 'selected' : ''}
+            className={answerFeedback?.correctIndex === index
+              ? 'answer-correct'
+              : answerFeedback?.selectedIndex === index
+                ? 'answer-wrong'
+                : ''}
             disabled={answerLocked || !!audioError || (isAudio && !timerActive)}
             onClick={() => onSubmitAnswer(index)}
           >{answer}</button>

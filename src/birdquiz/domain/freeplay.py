@@ -38,6 +38,7 @@ class FreeplayResult:
     answered: bool
     selected_index: int | None
     is_correct: bool
+    correct_index: int
     correct_answer: str
 
 
@@ -93,6 +94,7 @@ class Freeplay:
                 answered=self.result.answered,
                 selected_index=self.result.selected_index,
                 is_correct=self.result.is_correct,
+                correct_index=locale["answers"].index(locale["correct_answer"]),
                 correct_answer=locale["correct_answer"],
             )
 
@@ -135,6 +137,7 @@ class Freeplay:
             answered=True,
             selected_index=selected_index,
             is_correct=selected_index == correct_index,
+            correct_index=correct_index,
             correct_answer=locale["correct_answer"],
         )
         self.question_started_ns = None
@@ -151,6 +154,7 @@ class Freeplay:
             answered=False,
             selected_index=None,
             is_correct=False,
+            correct_index=locale["answers"].index(locale["correct_answer"]),
             correct_answer=locale["correct_answer"],
         )
         self.question_started_ns = None

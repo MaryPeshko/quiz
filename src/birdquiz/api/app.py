@@ -232,6 +232,7 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
             "answered": result.answered,
             "selected_index": result.selected_index,
             "is_correct": result.is_correct,
+            "correct_index": result.correct_index,
             "correct_answer": result.correct_answer,
         }
 
@@ -462,6 +463,7 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
         return {
             "accepted": True, 
             "is_correct": record.is_correct, 
+            "correct_index": record.correct_index,
             "awarded_score": record.awarded_score, 
             "next_question": next_question
             }
@@ -491,6 +493,7 @@ def create_app(settings: Settings | None = None, led: LEDPort | None = None) -> 
 
         return {
             "accepted": True,
+            "correct_index": record.correct_index,
             "awarded_score": record.awarded_score,
             "next_question": next_question,
         }
