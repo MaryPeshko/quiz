@@ -117,3 +117,13 @@
   text-transform: uppercase;
   color: #ffffff;
 }
+
+.challenge-start-description {
+  max-width: 850px;
+  margin: -10px 25px 30px;
+  font-size: clamp(20px, 2.1vw, 24px);
+  line-height: 1.35;
+  text-transform: none;
+  color: #ffe864;
+  text-align: center;
+}
