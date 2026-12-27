@@ -20,7 +20,7 @@ export function ChallengeStartScreen({ language, onStart, onStartScreen }: Chall
       void audio.play().catch(() => undefined)
     }
 
-    audio.volume = 0.25
+    audio.volume = 1
     audio.addEventListener('ended', handleEnded)
     void audio.play().catch(() => undefined)
 

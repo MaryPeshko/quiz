@@ -722,7 +722,7 @@ function App() {
       lastTrack = track
       const audio = new Audio(track)
       currentAudio = audio
-      audio.volume = 0.25
+      audio.volume = 1
       audio.addEventListener('ended', playNext, { once: true })
       audio.addEventListener('error', playNext, { once: true })
       void audio.play().catch(() => undefined)
