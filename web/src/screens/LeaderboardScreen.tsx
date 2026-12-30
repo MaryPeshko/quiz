@@ -1,24 +1,23 @@
-import type { Language, LeaderboardRecord } from './types'
-
-interface LeaderboardScreenProps {
-  language: Language
-  records: LeaderboardRecord[]
+export function LeaderboardScreen({ language, onBackToStart }: {
+  language: 'en' | 'de'
+  records: unknown[]
   onBackToStart: () => void
-}
-
-export function LeaderboardScreen({ language, records, onBackToStart }: LeaderboardScreenProps) {
+}) {
   return (
-    <section className="screen leaderboard-screen">
-      <h1>{language === 'de' ? 'Lokale Bestenliste' : 'Local Leaderboard'}</h1>
-      <ol className="leaderboard-list">
-        {records.map((record, index) => (
-          <li key={`${record.nickname}-${record.timestamp_utc}`}>
-            <span>{index + 1}</span>
-            <strong>{record.nickname}</strong>
-            <b>{record.score}</b>
-          </li>
-        ))}
-      </ol>
+    <section
+      className="screen leaderboard-screen"
+      style={{
+        backgroundImage: "url('/assets/startscreen/background/startscreen_background.png')",
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+        backgroundSize: 'cover',
+      }}
+    >
+      <h1 style={{ color: 'white', lineHeight: 2 }}>
+        The challenge is over.<br />
+        See the leaderboard:<br />
+        https://marypeshko.github.io/
+      </h1>
       <div className="leaderboard-actions">
         <button type="button" className="leaderboard-back-button b1-button" onClick={onBackToStart}>
           {language === 'de' ? 'Zum Start' : 'Back to start'}

@@ -22,16 +22,9 @@ export function AboutChallengeScreen({
         <h1>{german ? 'Challenge' : 'Challenge'}</h1>
         <p className="about-lead">
           {german
-            ? 'Teste dein Vogelwissen, trage dich in die Bestenliste ein und und gewinne Preise!'
-            : 'Test your bird knowledge, earn a place on the leaderboard and win prizes!'}
+            ? 'Challenge is over. Now you can play for fun! Find a leaderboard at marynapeshko.github.io'
+            : 'Challenge is over. Now you can play for fun! Find a leaderboard at marynapeshko.github.io'}
         </p>
-        <p className="about-lead">{challengeEnabled === null
-          ? (german
-            ? 'Der Turnierstatus kann gerade nicht geprüft werden. Bitte versuche es später erneut.'
-            : 'Tournament availability cannot be checked right now. Please try again later.')
-          : (german
-            ? 'Das Turnier ist derzeit nicht aktiv. Komm zurück, wenn die Challenge geöffnet ist.'
-            : 'The tournament is not active right now. Come back when the Challenge is open.')}</p>
         {statusMessage && <p className="about-status">{statusMessage}</p>}
         <div className="about-challenge-actions">
           <button type="button" className="about-back-button b1-button" onClick={onBack}>
