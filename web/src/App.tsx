@@ -781,7 +781,6 @@ function App() {
       {screen === 'about-challenge' && (
         <AboutChallengeScreen
           language={language}
-          challengeEnabled={challengeEnabled}
           statusMessage={statusMessage}
           onBack={() => setScreen('start')}
         />

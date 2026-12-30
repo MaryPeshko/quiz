@@ -2,14 +2,12 @@ import type { Language } from './types'
 
 interface AboutChallengeScreenProps {
   language: Language
-  challengeEnabled: boolean | null
   statusMessage: string
   onBack: () => void
 }
 
 export function AboutChallengeScreen({
   language,
-  challengeEnabled,
   statusMessage,
   onBack,
 }: AboutChallengeScreenProps) {
